@@ -29,7 +29,7 @@ class UserSearchAdapter(
             binding.tvUserName.text = user.name
 
             // ✅ ЗАГРУЗКА АВАТАРКИ ЧЕРЕЗ УМНЫЙ EXTENSION
-            binding.ivUserAvatar.loadUserAvatar(user.id)
+            binding.ivUserAvatar.loadUserAvatar(user.avatarUrl, user.id)
 
             if (user.isAlreadyFriend) {
                 binding.btnAddFriend.text = "В друзьях"

@@ -1,0 +1,50 @@
+package ru.semen.fishingspot.messages.data.enums
+
+/**
+ * Типы якорей (событий) в коллекции anchors_v2
+ */
+enum class AnchorType(val value: String) {
+    ON_FISHING("on_fishing"),       // Сейчас на рыбалке
+    GOING_FISHING("going_fishing"), // Планирую поездку
+    REQUEST_SPOT("request_spot");   // Прошу порекомендовать место
+
+    companion object {
+        fun fromString(value: String): AnchorType {
+            return entries.find { it.value == value } ?: REQUEST_SPOT
+        }
+    }
+}
+
+/**
+ * Типы ответов на якоря в коллекции anchor_replies_v2
+ */
+enum class ReplyType(val value: String) {
+    WISH("WISH"),           // Пожелание ("Ни хвоста!")
+    ADVICE("ADVICE"),       // Совет текстом ("Клюет плохо")
+    SPOT_REC("SPOT_REC");   // Рекомендация точки (с координатами)
+
+    companion object {
+        fun fromString(value: String): ReplyType {
+            return entries.find { it.value == value } ?: WISH
+        }
+    }
+}
+
+/**
+ * Типы личных уведомлений в коллекции user_messages_v2
+ */
+enum class MessageTypeV2(val value: String) {
+    NEW_FRIEND("NEW_FRIEND"),
+    FRIEND_ACCEPTED("FRIEND_ACCEPTED"),
+    ANCHOR_ON_FISHING("ANCHOR_ON_FISHING"),
+    ANCHOR_GOING_FISHING("ANCHOR_GOING_FISHING"),
+    SPOT_REQUEST("SPOT_REQUEST"),
+    ANCHOR_REPLY("ANCHOR_REPLY"), // Уведомление автору якоря об ответе
+    SYSTEM("SYSTEM");
+
+    companion object {
+        fun fromString(value: String): MessageTypeV2 {
+            return entries.find { it.value == value } ?: SYSTEM
+        }
+    }
+}

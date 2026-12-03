@@ -5,25 +5,34 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CircleCrop
 import ru.semen.fishingspot.R
 
-fun ImageView.loadUserAvatar(userId: String?) {
-    // ✅ Сначала проверяем, есть ли вообще ID
-    if (userId.isNullOrEmpty()) {
-        setImageResource(R.drawable.fisherbl)
+/**
+ * Универсальная загрузка аватарки.
+ * Приоритет: 1. Прямой URL из модели -> 2. Кэш по ID -> 3. Заглушка
+ */
+fun ImageView.loadUserAvatar(avatarUrl: String?, userId: String?) {
+    // Если есть прямой URL из новой базы — грузим сразу
+    if (!avatarUrl.isNullOrEmpty()) {
+        Glide.with(this)
+            .load(avatarUrl)
+            .transform(CircleCrop())
+            .placeholder(R.drawable.fisherbl)
+            .error(R.drawable.fisherbl)
+            .into(this)
         return
     }
 
-    // ✅ Теперь userId гарантированно не null, можно смело передавать в кэш
-    val url = ProfileCache.getAvatar(userId)
-
-    if (url.isNullOrEmpty()) {
-        setImageResource(R.drawable.fisherbl)
+    // Если URL нет, пробуем старый добрый кэш по ID
+    val cachedUrl = ProfileCache.getAvatar(userId ?: "")
+    if (!cachedUrl.isNullOrEmpty()) {
+        Glide.with(this)
+            .load(cachedUrl)
+            .transform(CircleCrop())
+            .placeholder(R.drawable.fisherbl)
+            .error(R.drawable.fisherbl)
+            .into(this)
         return
     }
 
-    Glide.with(this)
-        .load(url)
-        .transform(CircleCrop())
-        .placeholder(R.drawable.fisherbl)
-        .error(R.drawable.fisherbl)
-        .into(this)
+    // Если ничего нет — заглушка
+    setImageResource(R.drawable.fisherbl)
 }

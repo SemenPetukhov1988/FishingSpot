@@ -11,7 +11,7 @@ import com.bumptech.glide.Glide
 import com.google.android.material.imageview.ShapeableImageView
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.map.point.data.FishingSpot
-import ru.semen.fishingspot.utils.loadUserAvatar // ✅ Импорт Extension-функции
+import ru.semen.fishingspot.utils.loadUserAvatar // ✅ Гибридная функция
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -60,8 +60,9 @@ class FeedAdapter(
         // 1. ШАПКА + АВАТАРКА
         holder.tvAuthorName.text = spot.authorName.ifEmpty { "Рыбак" }
 
-        // ✅ ЗАГРУЗКА АВАТАРКИ ЧЕРЕЗ EXTENSION
-        holder.ivAuthorAvatar.loadUserAvatar(spot.authorId)
+        // ✅ ПРАВИЛЬНАЯ АРХИТЕКТУРА: Берем URL прямо из модели
+        // Если URL пустой, loadUserAvatar сам сходит в ProfileCache по ID
+        holder.ivAuthorAvatar.loadUserAvatar(spot.authorAvatarUrl, spot.authorId)
 
         holder.tvSpotName.text = spot.name.ifEmpty { "Без названия" }
 

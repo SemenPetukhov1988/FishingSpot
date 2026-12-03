@@ -1,264 +1,228 @@
-package ru.semen.fishingspot.feature_messages.viewmodel
+package ru.semen.fishingspot.messages
 
 import android.app.Application
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import ru.semen.fishingspot.feature_messages.notifications.repository.NotificationsRepository
+import ru.semen.fishingspot.feature_messages.repository.MessagesRepository
+import ru.semen.fishingspot.friends.FriendsRepository
 import ru.semen.fishingspot.messages.data.*
-import ru.semen.fishingspot.messages.friends.data.AppMessage
-import ru.semen.fishingspot.messages.friends.repository.FriendsActionsRepository
-import ru.semen.fishingspot.messages.notifikation.FishingSignalRepository
+import ru.semen.fishingspot.messages.data.enums.AnchorType
+import ru.semen.fishingspot.messages.data.enums.ReplyType
 import ru.semen.fishingspot.utils.UserSessionManager
 
 sealed class MessagesUiState {
     object Loading : MessagesUiState()
-    data class Success(val feedItems: List<FeedItem>, val signalsError: String? = null) : MessagesUiState()
+    data class Success(
+        val feedItems: List<FeedItem>,
+        val isRefreshing: Boolean = false
+    ) : MessagesUiState()
     data class Error(val message: String) : MessagesUiState()
 }
 
-// ✅ ШАГ 1: ТИПЫ ВКЛАДОК
 enum class TabType { INCOMING, OUTGOING }
 
 class MessagesViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val notificationsRepo = NotificationsRepository(application.applicationContext)
-    private val friendsActionsRepo = FriendsActionsRepository(application.applicationContext)
-    private val signalsRepo = FishingSignalRepository()
+    private val messagesRepository = MessagesRepository(application.applicationContext)
+    private val friendsRepository = FriendsRepository(application.applicationContext)
 
-    private val _messagesFlow = MutableStateFlow<List<AppMessage>>(emptyList())
-    private val _signalsFlow = MutableStateFlow<List<FishingSignal>>(emptyList())
-    private val _signalsError = MutableStateFlow<String?>(null)
-    private val _isRefreshing = MutableStateFlow(false)
+    private val _uiState = MutableStateFlow<MessagesUiState>(MessagesUiState.Loading)
+    val uiState: StateFlow<MessagesUiState> = _uiState.asStateFlow()
 
-    // ✅ ШАГ 1: ТЕКУЩАЯ АКТИВНАЯ ВКЛАДКА
-    private val _currentTab = MutableStateFlow<TabType>(TabType.INCOMING)
+    private val _currentTab = MutableStateFlow(TabType.INCOMING)
     val currentTab: StateFlow<TabType> = _currentTab.asStateFlow()
 
-    private val _acceptedIds = MutableStateFlow<Set<String>>(emptySet())
-    private val _declinedIds = MutableStateFlow<Set<String>>(emptySet())
-    private val _wishedIds = MutableStateFlow<Set<String>>(emptySet())
-    private val _swipedIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _hiddenIds = MutableStateFlow<Set<String>>(emptySet())
 
-    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+    private val _messages = MutableSharedFlow<String>()
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
 
-    private data class ActionFlags(
-        val accepted: Set<String> = emptySet(),
-        val declined: Set<String> = emptySet(),
-        val wished: Set<String> = emptySet(),
-        val swiped: Set<String> = emptySet()
-    )
+    private var isLoading = false
 
-    private val flagsFlow = combine(_acceptedIds, _declinedIds, _wishedIds, _swipedIds) { a, d, w, s ->
-        ActionFlags(a, d, w, s)
-    }
+    fun switchTab(tab: TabType) { _currentTab.value = tab }
 
-    // ✅ ШАГ 1: ДОБАВЛЯЕМ _currentTab В КОМБАЙН И ФИЛЬТРУЕМ ДАННЫЕ
-    val uiState: StateFlow<MessagesUiState> = combine(
-        _messagesFlow, _signalsFlow, _signalsError, flagsFlow, _currentTab
-    ) { messages, signals, sigError, flags, tab ->
-
-        // Базовая логика формирования ленты (без изменений)
-        val filteredMessages = messages.filter {
-            it.id !in flags.accepted && it.id !in flags.declined && it.id !in flags.swiped
-        }
-        val visibleSignals = signals.filterNot {
-            it.type == "on_fishing" && it.id in flags.wished
-        }
-        val allFeedItems = buildFeedList(filteredMessages, visibleSignals)
-
-        // ✅ ШАГ 1: ФИЛЬТРАЦИЯ ПО ВКЛАДКЕ
-        val feedItems = when (tab) {
-            TabType.INCOMING -> allFeedItems.filter {
-                it is FriendMessageItem ||
-                        it is AnchorGroupItem ||
-                        it is GoingFishingAnchorItem
-            }
-            TabType.OUTGOING -> allFeedItems.filter {
-                it is SignalItem
-            }
-        }
-
-        if (feedItems.isEmpty() && sigError != null) MessagesUiState.Error(sigError)
-        else MessagesUiState.Success(feedItems, sigError)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MessagesUiState.Loading)
-
-    init { loadData() }
-
-    fun loadData() {
+    fun loadFeed() {
+        if (isLoading) return
         viewModelScope.launch {
-            _isRefreshing.value = true
-            try {
-                val userId = UserSessionManager.getCurrentUserId(getApplication())
-                if (userId.isNullOrEmpty()) {
-                    Log.e("MESSAGES_VM", "User ID пустой")
-                    _signalsError.value = "Не удалось определить пользователя"
-                    return@launch
-                }
-
-                val msgResult = notificationsRepo.getIncomingMessages()
-                val sigResult = signalsRepo.getSignals(userId)
-
-                if (msgResult.isSuccess) {
-                    val freshMessages = msgResult.getOrNull() ?: emptyList()
-                    _messagesFlow.value = freshMessages
-                    val freshMsgIds = freshMessages.map { it.id }.toSet()
-                    _acceptedIds.value = _acceptedIds.value intersect freshMsgIds
-                    _declinedIds.value = _declinedIds.value intersect freshMsgIds
-                    _swipedIds.value = _swipedIds.value intersect freshMsgIds
-                }
-
-                if (sigResult.isSuccess) {
-                    val freshSignals = sigResult.getOrNull()?.sortedByDescending { it.createdAt } ?: emptyList()
-                    _signalsFlow.value = freshSignals
-                    val freshSigIds = freshSignals.map { it.id }.toSet()
-                    _wishedIds.value = _wishedIds.value intersect freshSigIds
-                    _signalsError.value = null
-                } else {
-                    _signalsError.value = sigResult.exceptionOrNull()?.message ?: "Ошибка загрузки сигналов"
-                }
-            } finally {
-                _isRefreshing.value = false
+            val userId = UserSessionManager.getCurrentUserId(getApplication())
+            if (userId.isNullOrEmpty()) {
+                _uiState.value = MessagesUiState.Error("Пользователь не авторизован")
+                return@launch
             }
+
+            isLoading = true
+            val current = _uiState.value
+            if (current is MessagesUiState.Success) {
+                _uiState.value = current.copy(isRefreshing = true)
+            } else {
+                _uiState.value = MessagesUiState.Loading
+            }
+
+            messagesRepository.getFeedItems(userId)
+                .onSuccess { items ->
+                    val serverIds = items.mapNotNull { getItemId(it) }.toSet()
+                    _hiddenIds.value = _hiddenIds.value intersect serverIds
+                    _uiState.value = MessagesUiState.Success(items, isRefreshing = false)
+                }
+                .onFailure { error ->
+                    if (current is MessagesUiState.Success) {
+                        _uiState.value = current.copy(isRefreshing = false)
+                        _messages.emit("Ошибка обновления: ${error.message}")
+                    } else {
+                        _uiState.value = MessagesUiState.Error(error.message ?: "Ошибка загрузки")
+                    }
+                }
+            isLoading = false
         }
     }
 
-    // Метод для переключения вкладок из фрагмента
-    fun switchTab(tab: TabType) {
-        _currentTab.value = tab
-    }
-
-    private fun buildFeedList(messages: List<AppMessage>, signals: List<FishingSignal>): List<FeedItem> {
-        val anchorsMap = mutableMapOf<String, MutableList<FishingSignal>>()
-        val anchorIds = mutableSetOf<String>()
-
-        messages.forEach { msg ->
-            if (msg.type == "ANCHOR_ON_FISHING" || msg.type == "ANCHOR_GOING_FISHING" || msg.type == "ANCHOR_SPOT_REQUEST") {
-                anchorsMap[msg.id] = mutableListOf()
-                anchorIds.add(msg.id)
-            }
-        }
-
-        signals.forEach { signal ->
-            // ✅ ДОБАВЛЕН spot_recommendation В УСЛОВИЕ ГРУППИРОВКИ ОТВЕТОВ
-            if ((signal.type == "fishing_wish" ||
-                        signal.type == "fishing_reply" ||
-                        signal.type == "spot_recommendation") && signal.anchorId.isNotEmpty()) {
-                anchorsMap[signal.anchorId]?.add(signal)
-            }
-        }
-
-        val feedItems = mutableListOf<FeedItem>()
-
-        messages.filter {
-            it.type != "ANCHOR_ON_FISHING" &&
-                    it.type != "ANCHOR_GOING_FISHING" &&
-                    it.type != "ANCHOR_SPOT_REQUEST"
-        }.forEach { msg ->
-            feedItems.add(FriendMessageItem(msg))
-        }
-
-        anchorIds.forEach { anchorId ->
-            val anchorMsg = messages.find { it.id == anchorId } ?: return@forEach
-            val replies = anchorsMap[anchorId]?.sortedBy { it.createdAt } ?: emptyList()
-
-            when (anchorMsg.type) {
-                "ANCHOR_GOING_FISHING" -> {
-                    feedItems.add(GoingFishingAnchorItem(
-                        id = anchorMsg.id,
-                        contentText = anchorMsg.contentText,
-                        spotLat = anchorMsg.spotLat,
-                        spotLon = anchorMsg.spotLon,
-                        plannedDate = anchorMsg.plannedDate,
-                        timestamp = anchorMsg.timestamp,
-                        replies = replies
-                    ))
-                }
-                "ANCHOR_SPOT_REQUEST" -> {
-                    feedItems.add(AnchorGroupItem(anchorMsg, replies))
-                }
-                else -> {
-                    feedItems.add(AnchorGroupItem(anchorMsg, replies))
+    fun getFilteredFeed(): Flow<List<FeedItem>> = combine(_uiState, _currentTab, _hiddenIds) { state, tab, hidden ->
+        when (state) {
+            is MessagesUiState.Success -> {
+                val visible = state.feedItems.filter { getItemId(it) !in hidden }
+                when (tab) {
+                    TabType.INCOMING -> visible.filter { isIncomingItem(it) }
+                    TabType.OUTGOING -> visible.filter { isOutgoingItem(it) }
                 }
             }
+            else -> emptyList()
         }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-        signals.filter {
-            it.type == "on_fishing" ||
-                    it.type == "going_fishing" ||
-                    it.type == "request_spot"
-        }.forEach { sig ->
-            feedItems.add(SignalItem(sig))
-        }
-
-        return feedItems.sortedByDescending { it.timestamp }
-    }
-
-    fun swipeToDelete(item: FeedItem) {
-        val id = when (item) {
-            is FriendMessageItem -> item.message.id
-            is AnchorGroupItem -> item.anchorMessage.id
-            is GoingFishingAnchorItem -> item.id
-            is SignalItem -> item.signal.id
-            else -> null
-        } ?: return
+    // ✅ Каскадное удаление при свайпе
+    fun hideItem(item: FeedItem) {
+        val id = getItemId(item) ?: return
+        _hiddenIds.value = _hiddenIds.value + id
 
         viewModelScope.launch {
-            val result = when (item) {
-                is SignalItem -> signalsRepo.deleteSignal(id)
-                else -> notificationsRepo.deleteMessage(id)
+            when (item) {
+                is SimpleMessageItem -> {
+                    messagesRepository.deleteMessage(item.message.id)
+                        .onFailure {
+                            _hiddenIds.value = _hiddenIds.value - id
+                            _messages.emit("Не удалось удалить сообщение")
+                        }
+                }
+                is AnchorNotificationItem -> {
+                    messagesRepository.deleteMessage(item.message.id)
+                        .onFailure {
+                            _hiddenIds.value = _hiddenIds.value - id
+                            _messages.emit("Не удалось удалить уведомление")
+                        }
+                }
+                is AnchorReplyNotificationItem -> {
+                    messagesRepository.deleteMessage(item.notification.id)
+                        .onFailure {
+                            _hiddenIds.value = _hiddenIds.value - id
+                            _messages.emit("Не удалось удалить уведомление")
+                        }
+                }
+                is AnchorGroupItem -> {
+                    messagesRepository.deleteAnchor(item.anchor.id)
+                        .onSuccess { _messages.emit("Якорь удалён 🗑️") }
+                        .onFailure {
+                            _hiddenIds.value = _hiddenIds.value - id
+                            _messages.emit("Не удалось удалить якорь")
+                        }
+                }
+                is GoingFishingAnchorItem -> {
+                    messagesRepository.deleteAnchor(item.anchor.id)
+                        .onSuccess { _messages.emit("Якорь удалён 🗑️") }
+                        .onFailure {
+                            _hiddenIds.value = _hiddenIds.value - id
+                            _messages.emit("Не удалось удалить якорь")
+                        }
+                }
             }
+        }
+    }
 
-            result.onFailure { loadData() }
+    fun createAnchor(
+        type: AnchorType,
+        contentText: String,
+        lat: Double,
+        lon: Double,
+        plannedDate: Long = 0L,
+        receiverId: String = ""
+    ) {
+        viewModelScope.launch {
+            val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
+            val userName = getCurrentUserName()
+
+            messagesRepository.createAnchor(
+                userId, userName, type, contentText, lat, lon, plannedDate, receiverId
+            )
+                .onSuccess {
+                    loadFeed()
+                    _messages.emit("Якорь создан! 🎣")
+                }
+                .onFailure { error ->
+                    _messages.emit("Ошибка создания якоря: ${error.message}")
+                }
+        }
+    }
+
+    fun sendWish(anchorId: String) {
+        sendReply(anchorId, ReplyType.WISH, "Хорошей рыбалки! 🎣")
+    }
+
+    fun sendReply(anchorId: String, replyType: ReplyType, replyText: String, recSpotLat: Double = 0.0, recSpotLon: Double = 0.0) {
+        viewModelScope.launch {
+            val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
+            val userName = getCurrentUserName()
+            val userAvatar = getCurrentUserAvatar()
+
+            messagesRepository.sendReply(userId, userName, userAvatar, anchorId, replyType, replyText, recSpotLat, recSpotLon)
+                .onSuccess {
+                    loadFeed()
+                    _messages.emit("Ответ отправлен! 🎣")
+                }
+                .onFailure { error ->
+                    _messages.emit("Ошибка отправки: ${error.message}")
+                }
         }
     }
 
     fun acceptFriendRequest(senderId: String, messageId: String) {
-        _acceptedIds.value = _acceptedIds.value + messageId
         viewModelScope.launch {
-            friendsActionsRepo.acceptFriendRequest(senderId, messageId)
-                .onFailure { _acceptedIds.value = _acceptedIds.value - messageId }
+            _hiddenIds.value = _hiddenIds.value + messageId
+            friendsRepository.acceptFriendRequest(senderId, messageId)
+                .onSuccess { loadFeed() }
+                .onFailure {
+                    _hiddenIds.value = _hiddenIds.value - messageId
+                    _messages.emit("Ошибка принятия заявки: ${it.message}")
+                }
         }
     }
 
-    fun declineRequest(messageId: String) {
-        _declinedIds.value = _declinedIds.value + messageId
+    fun declineFriendRequest(messageId: String) {
         viewModelScope.launch {
-            friendsActionsRepo.declineFriendRequest(messageId)
-                .onFailure { _declinedIds.value = _declinedIds.value - messageId }
+            _hiddenIds.value = _hiddenIds.value + messageId
+            messagesRepository.deleteMessage(messageId)
+                .onFailure {
+                    _hiddenIds.value = _hiddenIds.value - messageId
+                    _messages.emit("Не удалось отклонить заявку")
+                }
         }
     }
 
-    fun sendWish(anchorId: String, receiverId: String, senderId: String, senderName: String) {
-        viewModelScope.launch {
-            val targetSignal = _signalsFlow.value.firstOrNull {
-                it.type == "on_fishing" && it.anchorId == anchorId
-            }
-            if (targetSignal != null) {
-                _wishedIds.value = _wishedIds.value + targetSignal.id
-                notificationsRepo.deleteSignal(targetSignal.id)
-                    .onFailure { _wishedIds.value = _wishedIds.value - targetSignal.id }
-            }
-            signalsRepo.sendSignal(
-                senderId = senderId, senderName = senderName, receiverId = receiverId,
-                type = "fishing_wish", anchorId = anchorId, messageText = "Хорошей рыбалки! 🎣"
-            )
-        }
+    fun refresh() { loadFeed() }
+
+    private fun getItemId(item: FeedItem): String? = when (item) {
+        is SimpleMessageItem -> item.message.id
+        is AnchorGroupItem -> item.anchor.id
+        is GoingFishingAnchorItem -> item.anchor.id
+        is AnchorNotificationItem -> item.message.id
+        is AnchorReplyNotificationItem -> item.notification.id
     }
 
-    // ✅ НОВЫЙ МЕТОД ДЛЯ УДАЛЕНИЯ ИЗ ИСТОЧНИКА ДАННЫХ
-    fun removeMessageFromSource(messageId: String) {
-        _messagesFlow.value = _messagesFlow.value.filterNot { it.id == messageId }
-    }
+    private fun isOutgoingItem(item: FeedItem): Boolean =
+        item is AnchorGroupItem || item is GoingFishingAnchorItem
 
-    fun removeSignalFromSource(signalId: String) {
-        _signalsFlow.value = _signalsFlow.value.filterNot { it.id == signalId }
-    }
-    fun forceRefreshFeed() {
-        loadData()
-    }
+    private fun isIncomingItem(item: FeedItem): Boolean = !isOutgoingItem(item)
 
-    fun refreshData() { loadData() }
+    private fun getCurrentUserName(): String = UserSessionManager.getCurrentNickname(getApplication()) ?: "Рыбак"
+    private fun getCurrentUserAvatar(): String = ""
 }

@@ -55,7 +55,8 @@ class FeedRepository {
                         visibility = (data["visibility"] as? String) ?: "private",
                         catchWeight = (data["catchWeight"] as? Double) ?: 0.0,
                         fishType = (data["fishType"] as? String),
-                        createdAt = (data["createdAt"] as? Long) ?: 0L
+                        createdAt = (data["createdAt"] as? Long) ?: 0L,
+                        authorAvatarUrl = doc.data["authorAvatarUrl"] as? String
                     )
                 }
 

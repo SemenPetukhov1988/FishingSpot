@@ -4,11 +4,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.fragment.app.setFragmentResult
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.BottomSheetDateSelectionBinding
+import ru.semen.fishingspot.messages.data.enums.AnchorType
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -22,12 +22,20 @@ class DateSelectionBottomSheet : BottomSheetDialogFragment() {
     private val dateFormat = SimpleDateFormat("d MMMM yyyy", Locale.getDefault())
 
     companion object {
-        const val RESULT_KEY = "fishing_date_selected"
         const val ARG_DATE_MILLIS = "date_millis"
+        const val ARG_ANCHOR_TYPE = "anchor_type"
+        const val ARG_RECEIVER_ID = "receiver_id"
 
-        fun newInstance(selectedDateMillis: Long = System.currentTimeMillis()): DateSelectionBottomSheet {
+        // ✅ НОВАЯ СИГНАТУРА: принимает AnchorType и receiverId
+        fun newInstance(
+            anchorType: AnchorType = AnchorType.GOING_FISHING,
+            receiverId: String = "",
+            selectedDateMillis: Long = System.currentTimeMillis()
+        ): DateSelectionBottomSheet {
             return DateSelectionBottomSheet().apply {
                 arguments = Bundle().apply {
+                    putString(ARG_ANCHOR_TYPE, anchorType.value)
+                    putString(ARG_RECEIVER_ID, receiverId)
                     putLong(ARG_DATE_MILLIS, selectedDateMillis)
                 }
             }
@@ -42,8 +50,7 @@ class DateSelectionBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // ✅ ИСПРАВЛЕНИЕ БАГА С 1970 ГОДОМ
-        // Если аргументы не переданы или равны 0, принудительно ставим текущее время
+        // Загружаем начальную дату
         val initialMillis = arguments?.getLong(ARG_DATE_MILLIS)?.takeIf { it > 0 }
             ?: System.currentTimeMillis()
 
@@ -51,28 +58,23 @@ class DateSelectionBottomSheet : BottomSheetDialogFragment() {
         binding.calendarView.date = initialMillis
         updateDateDisplay()
 
-        // ✅ ОБРАБОТКА ВЫБОРА ДАТЫ НА КАЛЕНДАРЕ (БЕЗ ИЗМЕНЕНИЙ)
+        // Обработка выбора даты
         binding.calendarView.setOnDateChangeListener { _, year, month, dayOfMonth ->
             calendar.set(year, month, dayOfMonth)
             updateDateDisplay()
         }
 
-        // Подтверждение выбора (НАВИГАЦИЯ НА КАРТУ ОСТАЛАСЬ КАК БЫЛА)
+        // Подтверждение выбора даты
         binding.btnConfirmDate.setOnClickListener {
             val dateMillis = calendar.timeInMillis
+            val anchorTypeValue = arguments?.getString(ARG_ANCHOR_TYPE) ?: return@setOnClickListener
+            val receiverId = arguments?.getString(ARG_RECEIVER_ID) ?: return@setOnClickListener
 
-            val signalType = arguments?.getString("signal_type") ?: return@setOnClickListener
-            val senderName = arguments?.getString("sender_name") ?: return@setOnClickListener
-            val senderId = arguments?.getString("sender_id") ?: return@setOnClickListener
-            val receiverId = arguments?.getString("receiver_id") ?: return@setOnClickListener
-
-            // ✅ НАВИГАЦИЯ НА СУЩЕСТВУЮЩИЙ ФРАГМЕНТ КАРТЫ
+            // ✅ НАВИГАЦИЯ НА ЭКРАН КАРТЫ С НОВЫМИ ПАРАМЕТРАМИ
             val bundle = Bundle().apply {
-                putString("signal_type", signalType)
-                putString("sender_name", senderName)
-                putString("sender_id", senderId)
-                putString("receiver_id", receiverId)
-                putLong("planned_date_millis", dateMillis) // ✅ ПЕРЕДАЕМ ДАТУ
+                putString(ARG_ANCHOR_TYPE, anchorTypeValue)
+                putString(ARG_RECEIVER_ID, receiverId)
+                putLong("planned_date_millis", dateMillis)
             }
 
             findNavController().navigate(R.id.sendFishingSignalFragment, bundle)

@@ -38,10 +38,8 @@ class FishermenFragment : Fragment() {
     private lateinit var adapter: FriendAdapter
 
     private var realtimeSubscription: RealtimeSubscription? = null
-
-    // ✅ Переменные для поиска
     private var searchJob: Job? = null
-    private var allFriendsList: List<Friend> = emptyList() // Храним полный список
+    private var allFriendsList: List<Friend> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -56,7 +54,7 @@ class FishermenFragment : Fragment() {
         observeData()
         setupFab()
         setupSwipeRefresh()
-        setupSearch() // ✅ Настраиваем поиск
+        setupSearch()
         viewModel.loadFriends()
     }
 
@@ -69,14 +67,13 @@ class FishermenFragment : Fragment() {
                 searchJob?.cancel()
 
                 if (query.isEmpty()) {
-                    // Если пусто — показываем весь список
                     adapter.submitList(allFriendsList)
                     updateEmptyState(allFriendsList)
                     return
                 }
 
                 searchJob = viewLifecycleOwner.lifecycleScope.launch {
-                    delay(300) // Небольшая задержка для плавности
+                    delay(300)
                     filterFriends(query)
                 }
             }
@@ -84,26 +81,19 @@ class FishermenFragment : Fragment() {
     }
 
     private fun filterFriends(query: String) {
-        val filtered = allFriendsList.filter {
-            it.name.contains(query, ignoreCase = true)
-        }
+        val filtered = allFriendsList.filter { it.name.contains(query, ignoreCase = true) }
         adapter.submitList(filtered)
         updateEmptyState(filtered)
     }
 
     private fun updateEmptyState(list: List<Friend>) {
-        if (list.isEmpty()) {
-            binding.layoutEmptyState.visibility = View.VISIBLE
-            binding.rvFriends.visibility = View.GONE
-        } else {
-            binding.layoutEmptyState.visibility = View.GONE
-            binding.rvFriends.visibility = View.VISIBLE
-        }
+        binding.layoutEmptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+        binding.rvFriends.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun setupSwipeRefresh() {
         binding.swipeRefresh.setOnRefreshListener {
-            binding.etSearchFriends.setText("") // Очищаем поиск при обновлении
+            binding.etSearchFriends.setText("")
             viewModel.loadFriends()
         }
     }
@@ -115,9 +105,7 @@ class FishermenFragment : Fragment() {
                 AlertDialog.Builder(requireContext())
                     .setTitle("Удалить из друзей?")
                     .setMessage("Вы уверены, что хотите удалить ${friend.name}?")
-                    .setPositiveButton("Удалить") { _, _ ->
-                        viewModel.removeFriend(friend.id, friend.name)
-                    }
+                    .setPositiveButton("Удалить") { _, _ -> viewModel.removeFriend(friend.id, friend.name) }
                     .setNegativeButton("Отмена", null)
                     .show()
             }
@@ -126,6 +114,7 @@ class FishermenFragment : Fragment() {
         binding.rvFriends.adapter = adapter
     }
 
+    // ✅ ИСПРАВЛЕНИЕ 1: Убрана авто-перезагрузка списка и добавлена защита от спама тостами
     private fun checkIfStillFriend(friend: Friend) {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -139,8 +128,12 @@ class FishermenFragment : Fragment() {
                 val isStillFriend = friendFriendsList.contains(myId)
 
                 if (!isStillFriend) {
-                    Toast.makeText(requireContext(), "${friend.name} удалил(а) вас из друзей", Toast.LENGTH_LONG).show()
-                    viewModel.loadFriends()
+                    Toast.makeText(
+                        requireContext(),
+                        "${friend.name} удалил(а) вас из друзей. Потяните список вниз, чтобы обновить.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    // ❌ viewModel.loadFriends() УДАЛЕНА! Пользователь сам обновит свайпом
                 } else {
                     val bundle = Bundle().apply {
                         putString("arg_friend_id", friend.id)
@@ -149,15 +142,23 @@ class FishermenFragment : Fragment() {
                     findNavController().navigate(R.id.friendMapFragment, bundle)
                 }
             } catch (e: Exception) {
-                Log.e("FRIEND_CHECK", "Ошибка проверки дружбы: ${e.message}")
-                Toast.makeText(requireContext(), "Не удалось проверить статус друга.", Toast.LENGTH_SHORT).show()
+                // ✅ ИСПРАВЛЕНИЕ 2: Мягкая реакция на таймауты сервера
+                val isTimeout = e.message?.contains("timed out", ignoreCase = true) == true ||
+                        e.message?.contains("timeout", ignoreCase = true) == true
+
+                if (!isTimeout) {
+                    Log.e("FRIEND_CHECK", "Ошибка проверки дружбы: ${e.message}")
+                    Toast.makeText(requireContext(), "Не удалось проверить статус друга.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Log.w("FRIEND_CHECK", "Таймаут при проверке дружбы. Сервер перегружен.")
+                }
             }
         }
     }
 
     private fun observeData() {
         viewModel.friends.observe(viewLifecycleOwner) { friendsList ->
-            allFriendsList = friendsList // ✅ Сохраняем полный список
+            allFriendsList = friendsList
             adapter.submitList(friendsList)
             updateEmptyState(friendsList)
             binding.swipeRefresh.isRefreshing = false
@@ -202,14 +203,14 @@ class FishermenFragment : Fragment() {
                     if (!avatarUrl.isNullOrEmpty()) ProfileCache.putAvatar(userId, avatarUrl)
 
                     if (!newNickname.isNullOrEmpty()) {
-                        val currentList = allFriendsList.toMutableList()
-                        val index = currentList.indexOfFirst { it.id == userId }
+                        val index = allFriendsList.indexOfFirst { it.id == userId }
                         if (index != -1) {
-                            currentList[index] = currentList[index].copy(name = newNickname)
-                            allFriendsList = currentList
-                            // Если сейчас идет поиск, фильтруем заново, иначе показываем всё
+                            val updatedList = allFriendsList.toMutableList()
+                            updatedList[index] = updatedList[index].copy(name = newNickname)
+                            allFriendsList = updatedList
+
                             val query = binding.etSearchFriends.text?.toString()?.trim().orEmpty()
-                            if (query.isNotEmpty()) filterFriends(query) else adapter.submitList(currentList)
+                            if (query.isNotEmpty()) filterFriends(query) else adapter.submitList(updatedList)
                         }
                     }
                 }

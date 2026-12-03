@@ -16,5 +16,6 @@ data class FishingSpot(
     val authorName: String = "Неизвестно",
     val visibility: String = "private",
     val isPublicOnMap: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val authorAvatarUrl: String? = null
 )

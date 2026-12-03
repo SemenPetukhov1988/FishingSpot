@@ -6,8 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ru.semen.fishingspot.databinding.BottomSheetSignalTypeBinding
+import ru.semen.fishingspot.messages.data.enums.AnchorType
 import ru.semen.fishingspot.messages.friends.RecipientSelectionBottomSheet
-import ru.semen.fishingspot.utils.UserSessionManager
 
 class SignalTypeBottomSheet : BottomSheetDialogFragment() {
 
@@ -24,36 +24,30 @@ class SignalTypeBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val senderName = UserSessionManager.getCurrentNickname(requireContext()) ?: "Рыбак"
-        val senderId = UserSessionManager.getCurrentUserId(requireContext()) ?: ""
-
-        // ✅ ИСПРАВЛЕНО: Вернул правильный тип для "Я на рыбалке"
+        // ✅ Кнопки теперь передают только AnchorType
         binding.btnOnFishing.setOnClickListener {
             dismiss()
-            openRecipientSheet("on_fishing", senderName, senderId)
+            openRecipientSheet(AnchorType.ON_FISHING)
         }
 
-        // ✅ ИСПРАВЛЕНО: Вернул правильный тип для "Стоит ли ехать?"
         binding.btnGoingFishing.setOnClickListener {
             dismiss()
-            openRecipientSheet("going_fishing", senderName, senderId)
+            openRecipientSheet(AnchorType.GOING_FISHING)
         }
 
-        // ✅ НОВАЯ ФИЧА: Тип request_spot (как в репозитории и Enum)
         binding.btnRequestSpot.setOnClickListener {
             dismiss()
-            openRecipientSheet("request_spot", senderName, senderId)
+            openRecipientSheet(AnchorType.REQUEST_SPOT)
         }
     }
 
-    private fun openRecipientSheet(signalType: String, senderName: String, senderId: String) {
+    private fun openRecipientSheet(anchorType: AnchorType) {
         if (parentFragmentManager.findFragmentByTag("recipient_sheet") != null) return
 
-        RecipientSelectionBottomSheet.newInstance(
-            signalType = signalType,
-            senderName = senderName,
-            senderId = senderId
-        ).show(parentFragmentManager, "recipient_sheet")
+        // ⚠️ ВАЖНО: RecipientSelectionBottomSheet должен быть обновлен
+        // (см. код ниже), чтобы принимать anchorType вместо старых параметров
+        RecipientSelectionBottomSheet.newInstance(anchorType)
+            .show(parentFragmentManager, "recipient_sheet")
     }
 
     override fun onDestroyView() {

@@ -138,7 +138,7 @@ class SpotDetailsFragment : Fragment() {
 
         // ✅ ИМЯ АВТОРА + АВАТАРКА
         binding.tvAuthorName.text = if (isAuthor) "Вы (Автор)" else spot.authorName
-        binding.ivAuthorAvatar.loadUserAvatar(spot.authorId) // ← ЗАГРУЗКА АВАТАРКИ
+        binding.ivAuthorAvatar.loadUserAvatar(spot.authorAvatarUrl, spot.authorId) // ← ЗАГРУЗКА АВАТАРКИ
 
         binding.tvFishingDate.text = "📅 Рыбалка: " +
                 SimpleDateFormat("dd MMMM yyyy", Locale("ru")).format(Date(spot.createdAt))

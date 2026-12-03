@@ -5,6 +5,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -12,8 +13,10 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.launch
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.BottomSheetRecipientSelectionBinding
+import ru.semen.fishingspot.messages.MessagesViewModel
+import ru.semen.fishingspot.messages.data.enums.AnchorType
 import ru.semen.fishingspot.messages.notifikation.DateSelectionBottomSheet
-import ru.semen.fishingspot.messages.notifikation.RecommendSpotDateBottomSheet // ✅ Добавлен импорт
+import ru.semen.fishingspot.messages.notifikation.RecommendSpotDateBottomSheet
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.UserSessionManager
 
@@ -22,14 +25,13 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
     private var _binding: BottomSheetRecipientSelectionBinding? = null
     private val binding get() = _binding!!
     private lateinit var adapter: FriendRecipientAdapter
+    private lateinit var messagesViewModel: MessagesViewModel
 
     companion object {
-        fun newInstance(signalType: String, senderName: String, senderId: String): RecipientSelectionBottomSheet {
+        fun newInstance(anchorType: AnchorType): RecipientSelectionBottomSheet {
             return RecipientSelectionBottomSheet().apply {
                 arguments = Bundle().apply {
-                    putString("signal_type", signalType)
-                    putString("sender_name", senderName)
-                    putString("sender_id", senderId)
+                    putString("anchor_type", anchorType.value)  // ✅ нижний регистр
                 }
             }
         }
@@ -48,64 +50,58 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val signalType = arguments?.getString("signal_type") ?: "on_fishing"
-        val senderName = arguments?.getString("sender_name") ?: "Рыбак"
-        val senderId = arguments?.getString("sender_id") ?: ""
+        messagesViewModel = ViewModelProvider(requireActivity())[MessagesViewModel::class.java]
+
+        // ✅ читаем с тем же ключом
+        val anchorTypeValue = arguments?.getString("anchor_type") ?: AnchorType.ON_FISHING.value
+        val anchorType = AnchorType.fromString(anchorTypeValue)
 
         adapter = FriendRecipientAdapter { friendId ->
-            handleFriendSelected(friendId, signalType, senderName, senderId)
+            handleFriendSelected(friendId, anchorType)
         }
 
         binding.rvFriends.layoutManager = LinearLayoutManager(requireContext())
         binding.rvFriends.adapter = adapter
 
         binding.btnAllFriends.setOnClickListener {
-            handleFriendSelected("all", signalType, senderName, senderId)
+            handleFriendSelected("all", anchorType)
         }
 
         loadFriends()
     }
 
-    // ✅ ИСПРАВЛЕННАЯ ЛОГИКА ПЕРЕХОДА С ПОДДЕРЖКОЙ REQUEST_SPOT
-    private fun handleFriendSelected(receiverId: String, signalType: String, senderName: String, senderId: String) {
+    private fun handleFriendSelected(receiverId: String, anchorType: AnchorType) {
         dismiss()
 
-        when (signalType) {
-            "going_fishing" -> {
-                // ЦЕПОЧКА ДЛЯ "СТОИТ ЛИ ЕХАТЬ?": Календарь -> Карта
+        when (anchorType) {
+            AnchorType.GOING_FISHING -> {
                 DateSelectionBottomSheet.newInstance().apply {
                     arguments = Bundle().apply {
-                        putString("signal_type", signalType)
-                        putString("sender_name", senderName)
-                        putString("sender_id", senderId)
+                        putString("anchor_type", AnchorType.GOING_FISHING.value)  // ✅
                         putString("receiver_id", receiverId)
                     }
                 }.show(parentFragmentManager, "date_selection")
             }
 
-            "request_spot" -> {
-                // ✅ НОВАЯ ЦЕПОЧКА: Календарь + Комментарий -> Сразу отправка (без карты)
+            AnchorType.REQUEST_SPOT -> {
                 RecommendSpotDateBottomSheet.newInstance(
-                    signalType = signalType,
-                    senderName = senderName,
-                    senderId = senderId,
+                    anchorType = AnchorType.REQUEST_SPOT,
                     receiverId = receiverId
                 ).show(parentFragmentManager, "recommend_spot_date")
             }
 
             else -> {
-                // СТАРАЯ ЛОГИКА: Сразу идем на карту для on_fishing и других типов
+                // ON_FISHING → сразу на карту
                 val bundle = Bundle().apply {
-                    putString("signal_type", signalType)
+                    putString("anchor_type", anchorType.value)  // ✅
                     putString("receiver_id", receiverId)
-                    putString("sender_name", senderName)
-                    putString("sender_id", senderId)
                 }
+                Log.d("RECIPIENT_SHEET", "🚀 navigate to SendFishingSignalFragment: $bundle")
 
                 try {
                     findNavController().navigate(R.id.sendFishingSignalFragment, bundle)
                 } catch (e: Exception) {
-                    Log.e("RECIPIENT_SHEET", "Ошибка навигации на карту: ${e.message}", e)
+                    Log.e("RECIPIENT_SHEET", "Ошибка навигации: ${e.message}", e)
                 }
             }
         }

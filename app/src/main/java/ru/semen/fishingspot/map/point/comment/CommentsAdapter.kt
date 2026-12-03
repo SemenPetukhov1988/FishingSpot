@@ -50,7 +50,9 @@ class CommentsAdapter(
         val comment = items[position]
         val parentComment = items.find { it.id == comment.parentId }
 
-        holder.ivAuthorAvatar.loadUserAvatar(comment.userId)
+        // Было: holder.ivAuthorAvatar.loadUserAvatar(comment.userId)
+// Стало: ✅ Передаем avatarUrl из модели + userId для фоллбэка в кэш
+        holder.ivAuthorAvatar.loadUserAvatar(comment.authorAvatarUrl, comment.userId)
         holder.tvAuthorName.text = comment.userName.ifEmpty { "Рыбак" }
 
         val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())

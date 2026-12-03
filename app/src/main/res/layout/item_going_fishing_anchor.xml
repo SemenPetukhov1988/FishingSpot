@@ -1,92 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="16dp"
-    android:layout_marginVertical="8dp"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="2dp"
-    app:strokeColor="#E0E0E0"
-    app:strokeWidth="1dp">
+    android:orientation="vertical"
+    android:background="#FFFFFF">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
-        <!-- Текст запроса -->
-        <TextView
-            android:id="@+id/tvAnchorTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            android:textColor="#1A1A1A"
-            android:lineSpacingExtra="4dp"/>
-
-        <!-- Дата поездки -->
-        <TextView
-            android:id="@+id/tvPlannedDate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textSize="13sp"
-            android:textColor="#1976D2"
-            android:textStyle="bold"
-            android:visibility="gone"/>
-
-        <!-- ✅ КОНТЕЙНЕР ДЛЯ ОТВЕТОВ (Был добавлен) -->
-        <LinearLayout
-            android:id="@+id/containerReplies"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="vertical"
-            android:visibility="gone"/>
-
-        <!-- Разделитель -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginVertical="12dp"
-            android:background="#EEEEEE"/>
-
-        <!-- Нижняя строка: ответы + кнопка -->
+        <!-- ✅ ИКОНКА + ТЕКСТ ЯКОРЯ -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="top">
 
-            <!-- Количество ответов -->
+            <ImageView
+                android:id="@+id/ivAnchorIcon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@android:drawable/ic_menu_today"
+                app:tint="#2688EB"
+                android:layout_marginEnd="12dp" />
+
             <TextView
-                android:id="@+id/tvRepliesCount"
+                android:id="@+id/tvAnchorTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textSize="12sp"
-                android:textColor="#757575"
-                android:visibility="gone"/>
+                android:textSize="15sp"
+                android:textColor="#000000"
+                android:lineSpacingExtra="3dp" />
 
-            <!-- Кнопка "Подробнее" -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnShowDetails"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+        </LinearLayout>
+
+        <!-- ✅ КНОПКА "ПОДРОБНЕЕ" СРАЗУ ПОСЛЕ ТЕКСТА (справа) -->
+        <TextView
+            android:id="@+id/btnShowDetails"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="4dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="Подробнее"
+            android:textAllCaps="false"
+            android:textSize="13sp"
+            android:textColor="#2688EB"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <!-- Контейнер для ответов -->
+        <LinearLayout
+            android:id="@+id/containerReplies"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
+        <!-- Нижняя строка: только счетчик ответов -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="8dp">
+
+            <TextView
+                android:id="@+id/tvRepliesCount"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:text="Подробнее"
-                android:textSize="12sp"
-                android:textAllCaps="false"
-                android:textColor="#1976D2"
-                app:cornerRadius="18dp"
-                app:strokeColor="#1976D2"
-                app:strokeWidth="1dp"/>
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textColor="#818C99"
+                android:visibility="gone"/>
 
         </LinearLayout>
 
     </LinearLayout>
 
-</com.google.android.material.card.MaterialCardView>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E1E3E6"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp" />
+
+</LinearLayout>

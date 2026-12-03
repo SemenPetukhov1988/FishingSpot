@@ -14,24 +14,20 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import ru.semen.fishingspot.databinding.FragmentMessagesBinding
-import ru.semen.fishingspot.feature_messages.viewmodel.MessagesViewModel
-import ru.semen.fishingspot.feature_messages.viewmodel.MessagesUiState
-import ru.semen.fishingspot.feature_messages.viewmodel.TabType
 import ru.semen.fishingspot.messages.adapter.MessagesAdapter
 import ru.semen.fishingspot.messages.data.AnchorGroupItem
-import ru.semen.fishingspot.messages.data.FeedItem
-import ru.semen.fishingspot.messages.data.FriendMessageItem
+import ru.semen.fishingspot.messages.data.AnchorNotificationItem
+import ru.semen.fishingspot.messages.data.AnchorReplyNotificationItem
 import ru.semen.fishingspot.messages.data.GoingFishingAnchorItem
-import ru.semen.fishingspot.messages.data.SignalItem
-import ru.semen.fishingspot.messages.notifikation.RecommendSpotDateBottomSheet
+import ru.semen.fishingspot.messages.data.SimpleMessageItem
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotMapDialog
 import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
 import ru.semen.fishingspot.messages.notifikation.SpotRecommendationMapDialog
 import ru.semen.fishingspot.messages.notifikation.gofishing.ViewSpotMapDialog
-import ru.semen.fishingspot.messages.notifikation.onfishing.NotificationMapPreviewDialog
-import ru.semen.fishingspot.utils.UserSessionManager
+
 
 class MessagesFragment : Fragment() {
 
@@ -40,9 +36,11 @@ class MessagesFragment : Fragment() {
     private val messagesViewModel: MessagesViewModel by viewModels()
     private lateinit var adapter: MessagesAdapter
 
-    private var knownItemIds: Set<String> = emptySet()
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
         _binding = FragmentMessagesBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -50,108 +48,104 @@ class MessagesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // ✅ ШАГ 3: НАСТРОЙКА ТАБОВ
         setupTabs()
         setupAdapter()
         setupSwipeToDelete()
-        observeState()
-
-        childFragmentManager.setFragmentResultListener(
-            RecommendSpotDateBottomSheet.RESULT_KEY,
-            viewLifecycleOwner
-        ) { _: String, bundle: Bundle ->
-            if (bundle.getBoolean("refresh_feed", false)) {
-                messagesViewModel.refreshData()
-            }
-        }
+        observeUiState()
+        observeFeed()
+        observeMessages() // ✅ Тост-канал
 
         binding.fabAddMessage.setOnClickListener {
             SignalTypeBottomSheet().show(childFragmentManager, "signal_type_sheet")
         }
 
         binding.swipeRefresh.setOnRefreshListener {
-            messagesViewModel.refreshData()
+            messagesViewModel.refresh()
         }
+        // Убрали loadFeed() отсюда, чтобы не было двойной загрузки
     }
 
-    // ✅ ШАГ 3: ЛОГИКА ПЕРЕКЛЮЧЕНИЯ ВКЛАДОК
-    // ✅ ШАГ 3: НАСТРОЙКА ТАБОВ (ИСПРАВЛЕННЫЕ НАЗВАНИЯ)
+    override fun onResume() {
+        super.onResume()
+        messagesViewModel.loadFeed() // Загружаем только тут
+    }
+
     private fun setupTabs() {
-        // Вкладка 0: Якоря и сообщения от других пользователей
+        binding.tabLayout.addTab(binding.tabLayout.newTab().setText("Входящие"))
         binding.tabLayout.addTab(binding.tabLayout.newTab().setText("Исходящие"))
 
-        // Вкладка 1: Твои исходящие сигналы
-        binding.tabLayout.addTab(binding.tabLayout.newTab().setText("Входящие"))
+        val currentTab = messagesViewModel.currentTab.value
+        val tabIndex = if (currentTab == TabType.INCOMING) 0 else 1
+        binding.tabLayout.getTabAt(tabIndex)?.select()
 
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
                 when (tab?.position) {
-                    // Позиция 0 = Запросы и якоря (INCOMING)
                     0 -> messagesViewModel.switchTab(TabType.INCOMING)
-                    // Позиция 1 = Мои сигналы (OUTGOING)
                     1 -> messagesViewModel.switchTab(TabType.OUTGOING)
                 }
-                // Прокручиваем список вверх при смене вкладки для лучшего UX
                 binding.rvMessages.smoothScrollToPosition(0)
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
             override fun onTabReselected(tab: TabLayout.Tab?) {
-                // При повторном нажатии тоже скроллим вверх
                 binding.rvMessages.smoothScrollToPosition(0)
             }
         })
-    }
-
-    private fun feedId(item: FeedItem): String = when (item) {
-        is FriendMessageItem -> item.message.id
-        is AnchorGroupItem -> item.anchorMessage.id
-        is GoingFishingAnchorItem -> item.id
-        is SignalItem -> item.signal.id
     }
 
     private fun setupAdapter() {
         adapter = MessagesAdapter(
             onSenderClick = { item ->
                 val name = when (item) {
-                    is FriendMessageItem -> item.message.senderName
-                    else -> "Неизвестный отправитель"
+                    is SimpleMessageItem -> item.message.senderName
+                    is AnchorGroupItem -> item.anchor.userName
+                    is GoingFishingAnchorItem -> item.anchor.userName
+                    is AnchorNotificationItem -> item.message.senderName
+                    is AnchorReplyNotificationItem -> item.notification.senderName
                 }
                 Toast.makeText(requireContext(), "Профиль: $name", Toast.LENGTH_SHORT).show()
             },
             onShowMapClick = { item ->
-                if (childFragmentManager.findFragmentByTag("notification_map_preview") != null) {
-                    return@MessagesAdapter
+                when (item) {
+                    is AnchorGroupItem -> {
+                        val lat = item.anchor.lat
+                        val lon = item.anchor.lon
+                        if (lat != 0.0 && lon != 0.0) {
+                            SpotRecommendationMapDialog.newInstance(lat, lon, item.anchor.userName)
+                                .show(childFragmentManager, "anchor_map")
+                        }
+                    }
+                    is AnchorNotificationItem -> {
+                        val lat = item.anchor.lat
+                        val lon = item.anchor.lon
+                        if (lat != 0.0 && lon != 0.0) {
+                            SpotRecommendationMapDialog.newInstance(lat, lon, item.message.senderName)
+                                .show(childFragmentManager, "notification_map")
+                        }
+                    }
+                    else -> {}
                 }
-                val signalItem = item as? SignalItem ?: return@MessagesAdapter
-                val signal = signalItem.signal
-                NotificationMapPreviewDialog.newInstance(
-                    lat = signal.lat,
-                    lon = signal.lon,
-                    name = signal.senderName.ifEmpty { "Рыбак" }
-                ).show(childFragmentManager, "notification_map_preview")
             },
-            onWishGoodFishingClick = { anchorId, receiverId ->
-                val userId = UserSessionManager.getCurrentUserId(requireContext()) ?: return@MessagesAdapter
-                val nickname = UserSessionManager.getCurrentNickname(requireContext()) ?: "Рыбак"
-                messagesViewModel.sendWish(anchorId, receiverId, userId, nickname)
-                Toast.makeText(requireContext(), "Пожелание отправлено! 🎣", Toast.LENGTH_SHORT).show()
+            onWishGoodFishingClick = { anchorId ->
+                messagesViewModel.sendWish(anchorId)
             },
             onAcceptFriendClick = { senderId, messageId ->
                 messagesViewModel.acceptFriendRequest(senderId, messageId)
             },
             onDeleteMessageClick = { messageId ->
-                messagesViewModel.declineRequest(messageId)
+                messagesViewModel.declineFriendRequest(messageId)
             },
+            // ✅ ЭТО БЫЛО ПУСТО — ВОТ ПРИЧИНА!
             onShowDetailsClick = { lat, lon, dateMillis ->
                 ViewSpotMapDialog.newInstance(lat, lon, dateMillis)
                     .show(childFragmentManager, "view_spot_map")
             },
             onReplyToGoingFishingClick = { lat, lon, anchorId, senderId ->
-                ReplyToPlanDialog.newInstance(anchorId, senderId, lat, lon)
+                ReplyToPlanDialog.newInstance(anchorId, lat, lon)
                     .show(childFragmentManager, "reply_to_plan")
             },
-            onRecommendSpotClick = { anchorId, senderId ->
-                RecommendSpotMapDialog.newInstance(anchorId, senderId)
+            onRecommendSpotClick = { anchorId ->
+                RecommendSpotMapDialog.newInstance(anchorId)
                     .show(childFragmentManager, "recommend_spot_map")
             },
             onShowRecommendationMapClick = { lat, lon, senderName ->
@@ -159,81 +153,64 @@ class MessagesFragment : Fragment() {
                     .show(childFragmentManager, "spot_recommendation_map")
             }
         )
+
         binding.rvMessages.layoutManager = LinearLayoutManager(requireContext())
         binding.rvMessages.adapter = adapter
     }
 
     private fun setupSwipeToDelete() {
-        val swipeHandler = object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
+        val swipeHandler = object : ItemTouchHelper.SimpleCallback(
+            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        ) {
             override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder) = false
-
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val position = viewHolder.bindingAdapterPosition
                 if (position != RecyclerView.NO_POSITION) {
                     val item = adapter.getItemAt(position) ?: return
-
-                    // ✅ ШАГ 1: Удаляем из источника данных в ViewModel
-                    when (item) {
-                        is SignalItem -> messagesViewModel.removeSignalFromSource(item.signal.id)
-                        is AnchorGroupItem -> messagesViewModel.removeMessageFromSource(item.anchorMessage.id)
-                        is GoingFishingAnchorItem -> messagesViewModel.removeMessageFromSource(item.id)
-                        is FriendMessageItem -> messagesViewModel.removeMessageFromSource(item.message.id)
-                    }
-
-                    // ✅ ШАГ 2: Удаляем из адаптера для мгновенной анимации
-                    val currentList = adapter.currentList.toMutableList()
-                    currentList.removeAt(position)
-                    adapter.submitList(currentList)
-
-                    // ✅ ШАГ 3: Отправляем запрос на удаление с сервера (фоновая задача)
-                    messagesViewModel.swipeToDelete(item)
+                    messagesViewModel.hideItem(item)
                 }
             }
         }
         ItemTouchHelper(swipeHandler).attachToRecyclerView(binding.rvMessages)
     }
 
-    private fun observeState() {
+    private fun observeUiState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    messagesViewModel.isRefreshing.collect { refreshing ->
-                        binding.swipeRefresh.isRefreshing = refreshing
-                    }
-                }
-                launch {
-                    messagesViewModel.uiState.collect { state ->
-                        when (state) {
-                            is MessagesUiState.Success -> {
-                                val newList = state.feedItems
-                                val newIds = newList.map { feedId(it) }.toSet() - knownItemIds
-                                val isNewContent = knownItemIds.isNotEmpty() && newIds.isNotEmpty()
-                                knownItemIds = newIds
-
-                                adapter.submitList(newList) {
-                                    if (isNewContent) {
-                                        val position = newList.indexOfFirst { feedId(it) == newIds.first() }
-                                        if (position >= 0) {
-                                            binding.rvMessages.smoothScrollToPosition(position)
-                                        }
-                                    }
-                                }
-
-                                binding.layoutEmptyState.visibility =
-                                    if (newList.isEmpty()) View.VISIBLE else View.GONE
-                                binding.rvMessages.visibility =
-                                    if (newList.isEmpty()) View.GONE else View.VISIBLE
-
-                                state.signalsError?.let {
-                                    Toast.makeText(requireContext(), "Сигналы: $it", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                            is MessagesUiState.Error -> {
-                                Toast.makeText(requireContext(), "Ошибка: ${state.message}", Toast.LENGTH_LONG).show()
-                            }
-                            is MessagesUiState.Loading -> {}
+                messagesViewModel.uiState.collectLatest { state ->
+                    when (state) {
+                        is MessagesUiState.Loading -> binding.swipeRefresh.isRefreshing = false
+                        is MessagesUiState.Success -> binding.swipeRefresh.isRefreshing = state.isRefreshing
+                        is MessagesUiState.Error -> {
+                            binding.swipeRefresh.isRefreshing = false
+                            Toast.makeText(requireContext(), state.message, Toast.LENGTH_LONG).show()
                         }
                     }
+                }
+            }
+        }
+    }
+
+    private fun observeFeed() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                messagesViewModel.getFilteredFeed().collectLatest { feedItems ->
+                    adapter.submitList(feedItems) {
+                        if (feedItems.isNotEmpty()) binding.rvMessages.scrollToPosition(0)
+                    }
+                    binding.layoutEmptyState.visibility = if (feedItems.isEmpty()) View.VISIBLE else View.GONE
+                    binding.rvMessages.visibility = if (feedItems.isEmpty()) View.GONE else View.VISIBLE
+                }
+            }
+        }
+    }
+
+    // ✅ Подписка на одноразовые сообщения
+    private fun observeMessages() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                messagesViewModel.messages.collectLatest { msg ->
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
                 }
             }
         }

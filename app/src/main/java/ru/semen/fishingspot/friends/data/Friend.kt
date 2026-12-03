@@ -7,5 +7,6 @@ package ru.semen.fishingspot.friends.data
 data class Friend(
     val id: String = "",
     val name: String = "",
-    val status: String = "Добавлен недавно"
+    val status: String = "Добавлен недавно",
+    val avatarUrl: String? = null
 )

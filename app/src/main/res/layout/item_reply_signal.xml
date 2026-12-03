@@ -2,21 +2,36 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
+    android:orientation="horizontal"
     android:paddingBottom="6dp">
 
-    <TextView
-        android:id="@+id/tvReplyText"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="#0288D1"
-        android:textSize="13sp" />
+    <!-- ✅ НОВАЯ АВАТАРКА -->
+    <ImageView
+        android:id="@+id/ivReplyAvatar"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="8dp"
+        android:src="@drawable/fisherbl"
+        android:scaleType="centerCrop" />
 
-    <TextView
-        android:id="@+id/tvReplyTime"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#999999"
-        android:textSize="11sp"
-        android:layout_marginTop="2dp"/>
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tvReplyText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#0288D1"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvReplyTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#999999"
+            android:textSize="11sp"
+            android:layout_marginTop="2dp"/>
+    </LinearLayout>
 </LinearLayout>

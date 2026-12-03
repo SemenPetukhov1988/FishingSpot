@@ -4,79 +4,45 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:padding="16dp">
 
-    <!-- ✅ НОВЫЙ ЗАГОЛОВОК ДЛЯ ФИЧИ -->
-    <TextView
+    <!-- ✅ 1. КНОПКА (САМАЯ ВЕРХНЯЯ) -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSendRequest"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Укажи дату, когда собираешься на рыбалку"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:textColor="#1A1A1A"
-        android:layout_marginBottom="16dp"/>
+        android:text="Отправить запрос"
+        android:layout_marginBottom="16dp" />
 
-    <!-- КАЛЕНДАРЬ (БЕЗ ИЗМЕНЕНИЙ) -->
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="0dp"
-        app:strokeColor="#E0E0E0"
-        app:strokeWidth="1dp">
-
-        <CalendarView
-            android:id="@+id/calendarView"
-            android:layout_width="match_parent"
-            android:layout_height="320dp"
-            android:dateTextAppearance="@style/TextAppearance.AppCompat.Medium"
-            android:weekDayTextAppearance="@style/TextAppearance.AppCompat.Small"
-            android:selectedWeekBackgroundColor="#E3F2FD"
-            android:focusedMonthDateColor="#1976D2"
-            android:unfocusedMonthDateColor="#BDBDBD"
-            android:weekSeparatorLineColor="#EEEEEE"/>
-
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- Выбранная дата отображается под календарем -->
-    <TextView
-        android:id="@+id/tvSelectedDateDisplay"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:layout_marginTop="12dp"
-        android:textSize="16sp"
-        android:textColor="#1976D2"
-        android:textStyle="bold"/>
-
-    <!-- ✅ ОБЯЗАТЕЛЬНОЕ ПОЛЕ ДЛЯ КОММЕНТАРИЯ -->
+    <!-- ✅ 2. ПОЛЕ ВВОДА -->
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:hint="Что именно ищешь? (например: окунь на мормышку)"
-        app:boxStrokeColor="#1976D2"
-        app:hintTextColor="#1976D2">
+        android:hint="Что именно ищешь?">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etSpotRequestComment"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="100dp"
-            android:gravity="top"
-            android:inputType="textMultiLine|textCapSentences"
-            android:maxLines="4"/>
-
+            android:minLines="3"
+            android:maxLines="6"
+            android:inputType="textMultiLine" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnSendRequest"
+    <!-- ✅ 3. КАЛЕНДАРЬ -->
+    <CalendarView
+        android:id="@+id/calendarView"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginTop="24dp"
-        android:text="Отправить запрос друзьям"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" />
+
+    <!-- ✅ 4. ВЫБРАННАЯ ДАТА -->
+    <TextView
+        android:id="@+id/tvSelectedDateDisplay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:textSize="16sp"
-        app:cornerRadius="16dp"
-        app:backgroundTint="#1976D2"/>
+        android:textStyle="bold"
+        android:layout_marginTop="8dp" />
 
 </LinearLayout>

@@ -6,7 +6,6 @@ import io.appwrite.ID
 import io.appwrite.Query
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import ru.semen.fishingspot.profile_avatar.repository.ProfileRepository
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ProfileCache
 import ru.semen.fishingspot.utils.UserSessionManager
@@ -17,7 +16,7 @@ class CommentRepository {
     private val COLLECTION_ID = "6adcf7ad002d061647dc"
 
     /**
-     * Загружает комментарии и наполняет кэш аватарок
+     * Загружает комментарии. Аватарки теперь приходят сразу в документе!
      */
     suspend fun getCommentsForSpot(spotId: String): List<Comment> = withContext(Dispatchers.IO) {
         try {
@@ -40,17 +39,20 @@ class CommentRepository {
                     userId = (data["userId"] as? String) ?: "",
                     userName = (data["userName"] as? String) ?: "Рыбак",
                     text = (data["text"] as? String) ?: "",
-                    createdAt = (data["createdAt"] as? Long) ?: 0L
+                    createdAt = (data["createdAt"] as? Long) ?: 0L,
+                    // ✅ ЧИТАЕМ АВАТАРКУ ПРЯМО ИЗ ДОКУМЕНТА КОММЕНТАРИЯ
+                    authorAvatarUrl = data["authorAvatarUrl"] as? String
                 )
             }
 
-            // ✅ БАТЧ-ЗАГРУЗКА ПРОФИЛЕЙ АВТОРОВ КОММЕНТАРИЕВ
-            val userIds = flatList.map { it.userId }.filter { it.isNotBlank() }.distinct()
+            // ✅ УБРАЛИ ОТДЕЛЬНЫЙ ЗАПРОС getUsersByIds — он больше не нужен!
+            // Но можно оставить наполнение кэша для других экранов, если нужно:
+            /*
+            val userIds = flatList.mapNotNull { it.userId }.distinct()
             if (userIds.isNotEmpty()) {
-                ProfileRepository.getUsersByIds(userIds).onSuccess { users ->
-                    ProfileCache.putAll(users.associate { it.id to it.avatarUrl })
-                }
+                 // ... логика кэша, если всё ещё нужна
             }
+            */
 
             buildThreadedComments(flatList)
 
@@ -61,13 +63,16 @@ class CommentRepository {
     }
 
     /**
-     * Отправляет комментарий или ответ
+     * Отправляет комментарий или ответ С СРАЗУ СОХРАНЕННОЙ АВАТАРКОЙ
      */
     suspend fun addComment(context: Context, spotId: String, text: String, parentId: String?): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
                 val userId = UserSessionManager.getCurrentUserId(context) ?: throw Exception("Не авторизован")
                 val userName = UserSessionManager.getCurrentNickname(context) ?: "Рыбак"
+
+                // ✅ БЕРЕМ СВОЮ АВАТАРКУ ИЗ КЭША ИЛИ БАЗЫ ПЕРЕД ОТПРАВКОЙ
+                val myAvatarUrl = ProfileCache.getAvatar(userId)
 
                 AppwriteManager.databases.createDocument(
                     databaseId = DATABASE_ID,
@@ -79,7 +84,9 @@ class CommentRepository {
                         "userId" to userId,
                         "userName" to userName,
                         "text" to text,
-                        "createdAt" to System.currentTimeMillis()
+                        "createdAt" to System.currentTimeMillis(),
+                        // ✅ СОХРАНЯЕМ АВАТАРКУ В ДОКУМЕНТЕ КОММЕНТАРИЯ
+                        "authorAvatarUrl" to myAvatarUrl
                     )
                 )
                 Result.success(true)
@@ -88,9 +95,7 @@ class CommentRepository {
             }
         }
 
-    /**
-     * Превращает плоский список в дерево (родитель -> дети)
-     */
+    // ... метод buildThreadedComments остается без изменений
     private fun buildThreadedComments(comments: List<Comment>): List<Comment> {
         val commentMap = comments.associateBy { it.id }
         val roots = mutableListOf<Comment>()

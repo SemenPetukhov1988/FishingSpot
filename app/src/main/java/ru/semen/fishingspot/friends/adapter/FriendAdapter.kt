@@ -24,7 +24,6 @@ class FriendAdapter(
     }
 
     class FriendViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        // ✅ Ищем новый ImageView вместо TextView
         val ivFriendAvatar: ShapeableImageView = view.findViewById(R.id.ivFriendAvatar)
         val tvFriendName: TextView = view.findViewById(R.id.tvFriendName)
         val btnRemoveFriend: ImageButton = view.findViewById(R.id.btnRemoveFriend)
@@ -39,8 +38,8 @@ class FriendAdapter(
     override fun onBindViewHolder(holder: FriendViewHolder, position: Int) {
         val friend = items[position]
 
-        // ✅ ЗАГРУЗКА АВАТАРКИ ЧЕРЕЗ УМНЫЙ EXTENSION
-        holder.ivFriendAvatar.loadUserAvatar(friend.id)
+        // ✅ ПРАВИЛЬНАЯ АРХИТЕКТУРА: Берем URL из модели + ID для фоллбэка
+        holder.ivFriendAvatar.loadUserAvatar(friend.avatarUrl, friend.id)
 
         holder.tvFriendName.text = friend.name.ifEmpty { "Рыбак" }
 

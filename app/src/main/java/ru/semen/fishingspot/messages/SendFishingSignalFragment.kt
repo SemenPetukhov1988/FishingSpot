@@ -26,30 +26,28 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.FragmentSendFishingSignalBinding
-import ru.semen.fishingspot.utils.UserSessionManager
-import ru.semen.fishingspot.messages.notifikation.FishingSignalsViewModel
-import ru.semen.fishingspot.messages.notifikation.SendSignalState
+import ru.semen.fishingspot.messages.data.enums.AnchorType
 
 class SendFishingSignalFragment : Fragment() {
 
     private var _binding: FragmentSendFishingSignalBinding? = null
     private val binding get() = _binding!!
 
-    private val TAG = "SIGNAL_MAP"
+    private val TAG = "ANCHOR_MAP"
     private val DEFAULT_POINT = GeoPoint(64.5401, 40.5433)
     private val CITY_ZOOM = 11.0
     private val TARGET_ZOOM = 17.0
 
-    // ✅ ОБЩАЯ VIEWMODEL — состояние отправки видно всем фрагментам
-    private val signalsViewModel: FishingSignalsViewModel by activityViewModels()
+    private val messagesViewModel: MessagesViewModel by activityViewModels()
 
     private var isZoomAdjusted = false
+    private var isAnchorCreating = false // ✅ Защита от дубликата
     private var locationOverlay: MyLocationNewOverlay? = null
 
-    private lateinit var signalType: String
+    private lateinit var anchorType: AnchorType
     private lateinit var receiverId: String
-    private var senderName: String = "Рыбак"
-    private var senderId: String = ""
+    private var plannedDate: Long = 0L
+    private var customComment: String? = null
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -71,19 +69,79 @@ class SendFishingSignalFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        signalType = arguments?.getString("signal_type") ?: "on_fishing"
+        arguments?.let { args ->
+            Log.d(TAG, "📦 Arguments:")
+            args.keySet().forEach { key ->
+                Log.d(TAG, "   $key = ${args.get(key)}")
+            }
+        }
+
+        val anchorTypeValue = arguments?.getString("anchor_type") ?: run {
+            Log.e(TAG, "❌ Нет 'anchor_type' в аргументах!")
+            findNavController().popBackStack()
+            return
+        }
+        anchorType = AnchorType.fromString(anchorTypeValue)
+
         receiverId = arguments?.getString("receiver_id") ?: run {
+            Log.e(TAG, "❌ Нет 'receiver_id' в аргументах!")
             findNavController().popBackStack()
             return
         }
 
-        senderName = arguments?.getString("sender_name")
-            ?: UserSessionManager.getCurrentNickname(requireContext()) ?: "Рыбак"
-        senderId = arguments?.getString("sender_id")
-            ?: UserSessionManager.getCurrentUserId(requireContext()) ?: ""
+        plannedDate = arguments?.getLong("planned_date_millis") ?: 0L
+        customComment = arguments?.getString("comment_text")?.takeIf { it.isNotBlank() }
 
-        Log.d(TAG, "🚀 Запуск фрагмента. Тип: $signalType, Получатель: $receiverId")
+        Log.d(TAG, "🚀 Якорь. Тип: $anchorType, Получатель: $receiverId, Дата: $plannedDate, Коммент: ${customComment ?: "нет"}")
 
+        setupMap()
+        observeSendResult()
+
+        binding.btnConfirm.setOnClickListener {
+            // ✅ Защита от двойного клика
+            if (isAnchorCreating) {
+                Log.d(TAG, "⚠️ Якорь уже создаётся, игнорируем клик")
+                return@setOnClickListener
+            }
+
+            val currentZoom = binding.mapView.zoomLevelDouble
+
+            if (!isZoomAdjusted && currentZoom < TARGET_ZOOM - 1.0) {
+                binding.mapView.controller.setZoom(TARGET_ZOOM)
+                isZoomAdjusted = true
+                Toast.makeText(requireContext(), "📍 Уточните место на карте", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+
+            val lat = binding.mapView.mapCenter.latitude
+            val lon = binding.mapView.mapCenter.longitude
+            val contentText = customComment ?: getDefaultContentText(anchorType)
+
+            Log.d(TAG, "📍 Создаём якорь. isAnchorCreating = true")
+            isAnchorCreating = true
+            binding.btnConfirm.isEnabled = false
+
+            messagesViewModel.createAnchor(
+                type = anchorType,
+                contentText = contentText,
+                lat = lat,
+                lon = lon,
+                plannedDate = plannedDate,
+                receiverId = receiverId // ✅ Передаём получателя
+            )
+        }
+
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    navigateBackToMessages()
+                }
+            }
+        )
+    }
+
+    private fun setupMap() {
         val mapView = binding.mapView
         mapView.setTileSource(TileSourceFactory.MAPNIK)
         mapView.setMultiTouchControls(true)
@@ -94,104 +152,50 @@ class SendFishingSignalFragment : Fragment() {
         mapView.overlays.add(locationOverlay)
 
         checkLocationPermission()
-
-        // ✅ СБРОС СОСТОЯНИЯ ПЕРЕД ПОДПИСКОЙ
-        signalsViewModel.resetSendState()
-
-        // ✅ РЕАКТИВНАЯ ОБРАБОТКА РЕЗУЛЬТАТА ОТПРАВКИ
-        observeSendResult()
-
-        val navigateBackToMessages = Runnable {
-            val bundle = Bundle().apply {
-                putInt("active_tab", R.id.nav_stats)
-            }
-            val navOptions = NavOptions.Builder()
-                .setPopUpTo(R.id.mainTabsFragment, inclusive = false)
-                .setEnterAnim(R.anim.slide_in_left)
-                .setExitAnim(R.anim.slide_out_right)
-                .build()
-            findNavController().navigate(R.id.mainTabsFragment, bundle, navOptions)
-        }
-
-        binding.btnConfirm.setOnClickListener {
-            // ✅ ЗАЩИТА ОТ ДВОЙНОГО КЛИКА И ЛЕТЯЩЕЙ В ФОНЕ ОТПРАВКИ
-            if (signalsViewModel.sendState.value == SendSignalState.Sending) {
-                return@setOnClickListener
-            }
-
-            val currentZoom = mapView.zoomLevel
-
-            if (!isZoomAdjusted && currentZoom < TARGET_ZOOM - 1.0) {
-                mapView.controller.setZoom(TARGET_ZOOM)
-                isZoomAdjusted = true
-                Toast.makeText(requireContext(), "📍 Уточните место на карте", Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
-
-            val lat = mapView.mapCenter.latitude
-            val lon = mapView.mapCenter.longitude
-            val zoom = mapView.zoomLevelDouble
-
-            // ✅ ИЗВЛЕКАЕМ ДАТУ ИЗ АРГУМЕНТОВ (0L если не передана)
-            val plannedDate = arguments?.getLong("planned_date_millis") ?: 0L
-
-            signalsViewModel.sendSignal(
-                senderId = senderId,
-                senderName = senderName,
-                receiverId = receiverId,
-                type = signalType,
-                lat = lat,
-                lon = lon,
-                zoom = zoom,
-                messageText = null,       // ✅ ТЕКСТА ЗДЕСЬ НЕТ
-                plannedDate = plannedDate // ✅ ДАТА ПЕРЕДАЕТСЯ В БАЗУ
-            )
-
-            // Навигация произойдет автоматически при успехе в observeSendResult()
-        }
-
-        requireActivity().onBackPressedDispatcher.addCallback(
-            viewLifecycleOwner,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    navigateBackToMessages.run()
-                }
-            }
-        )
     }
 
-    // ✅ НАБЛЮДЕНИЕ ЗА СТАТУСОМ ОТПРАВКИ (НЕ ЗА ЛЕНТОЙ!)
+    private var isFirstLoad = true
+
     private fun observeSendResult() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                signalsViewModel.sendState.collect { state ->
+                messagesViewModel.uiState.collect { state ->
+                    if (isFirstLoad && state is MessagesUiState.Loading) {
+                        isFirstLoad = false
+                        return@collect
+                    }
+
                     when (state) {
-                        is SendSignalState.Success -> {
-                            Toast.makeText(requireContext(), "Сигнал отправлен! 🎣", Toast.LENGTH_SHORT).show()
-
-                            // Сбрасываем состояние перед навигацией
-                            signalsViewModel.resetSendState()
-
-                            // Навигируем назад
-                            val bundle = Bundle().apply {
-                                putInt("active_tab", R.id.nav_stats)
+                        is MessagesUiState.Success -> {
+                            if (!isFirstLoad) {
+                                Log.d(TAG, "✅ Якорь создан, возвращаемся")
+                                isAnchorCreating = false
+                                binding.btnConfirm.isEnabled = true
+                                Toast.makeText(requireContext(), "Якорь создан! 🎣", Toast.LENGTH_SHORT).show()
+                                navigateBackToMessages()
                             }
-                            val navOptions = NavOptions.Builder()
-                                .setPopUpTo(R.id.mainTabsFragment, inclusive = false)
-                                .setEnterAnim(R.anim.slide_in_left)
-                                .setExitAnim(R.anim.slide_out_right)
-                                .build()
-                            findNavController().navigate(R.id.mainTabsFragment, bundle, navOptions)
+                            isFirstLoad = false
                         }
-                        is SendSignalState.Error -> {
+                        is MessagesUiState.Error -> {
+                            Log.e(TAG, "❌ Ошибка: ${state.message}")
+                            isAnchorCreating = false
+                            binding.btnConfirm.isEnabled = true
                             Toast.makeText(requireContext(), "Ошибка: ${state.message}", Toast.LENGTH_LONG).show()
-                            signalsViewModel.resetSendState()
                         }
                         else -> {}
                     }
                 }
             }
         }
+    }
+
+    private fun navigateBackToMessages() {
+        val navOptions = NavOptions.Builder()
+            .setPopUpTo(R.id.mainTabsFragment, inclusive = false)
+            .setEnterAnim(R.anim.slide_in_left)
+            .setExitAnim(R.anim.slide_out_right)
+            .build()
+        findNavController().navigate(R.id.mainTabsFragment, null, navOptions)
     }
 
     private fun checkLocationPermission() {
@@ -209,25 +213,23 @@ class SendFishingSignalFragment : Fragment() {
         binding.mapView.controller.setCenter(DEFAULT_POINT)
         binding.mapView.controller.setZoom(CITY_ZOOM)
 
-        val timeoutRunnable = Runnable {
-            if (_binding != null) Log.d(TAG, "⏱️ GPS таймаут")
-        }
-        binding.mapView.postDelayed(timeoutRunnable, 6000)
-
         locationOverlay?.runOnFirstFix {
             val location = locationOverlay?.myLocation
-            if (location != null) {
+            if (location != null && _binding != null) {
                 val newLocation = GeoPoint(location.latitude, location.longitude)
                 requireActivity().runOnUiThread {
-                    if (_binding != null) {
-                        binding.mapView.removeCallbacks(timeoutRunnable)
-                        binding.mapView.controller.animateTo(newLocation)
-                        binding.mapView.controller.setZoom(CITY_ZOOM)
-                        Log.d(TAG, "✅ GPS получен: $newLocation")
-                    }
+                    binding.mapView.controller.animateTo(newLocation)
+                    binding.mapView.controller.setZoom(CITY_ZOOM)
+                    Log.d(TAG, "✅ GPS получен: $newLocation")
                 }
             }
         }
+    }
+
+    private fun getDefaultContentText(type: AnchorType): String = when (type) {
+        AnchorType.ON_FISHING -> "Я сейчас на рыбалке!"
+        AnchorType.GOING_FISHING -> "Планирую поездку на рыбалку. Стоит ли ехать?"
+        AnchorType.REQUEST_SPOT -> "Посоветуйте хорошее место для рыбалки!"
     }
 
     override fun onResume() {

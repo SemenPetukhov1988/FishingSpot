@@ -1,97 +1,95 @@
-<!-- БЕЗ КАРТОЧКИ И РАМОК. ФОН ЗАДАЁТ РОДИТЕЛЬ (RecyclerView) -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
     android:background="#FFFFFF"
-    android:layout_marginBottom="12dp">
+    android:layout_marginBottom="12dp"
+    android:padding="16dp">
 
-    <!-- ШАПКА УВЕДОМЛЕНИЯ (АВАТАР + ИМЯ + ДЕЙСТВИЕ) -->
-    <LinearLayout
-        android:layout_width="match_parent"
+    <!-- АВАТАРКА (выровнена по верху с именем) -->
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/ivMessageIcon"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        app:shapeAppearanceOverlay="@style/CircleImageView"
+        android:scaleType="centerCrop"
+        android:src="@drawable/group_24dp_000000_fill0_wght400_grad0_opsz24"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Имя отправителя (на одном уровне с аватаркой) -->
+    <TextView
+        android:id="@+id/tvSenderName"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="16dp"
-        android:gravity="center_vertical">
+        android:layout_marginStart="12dp"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:textColor="#222222"
+        android:clickable="true"
+        android:focusable="true"
+        android:background="?attr/selectableItemBackground"
+        app:layout_constraintTop_toTopOf="@+id/ivMessageIcon"
+        app:layout_constraintStart_toEndOf="@+id/ivMessageIcon"
+        app:layout_constraintEnd_toStartOf="@+id/viewUnreadIndicator" />
 
-        <!-- ✅ АВАТАРКА ОТПРАВИТЕЛЯ (бывшая заглушка ivMessageIcon) -->
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/ivMessageIcon"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            app:shapeAppearanceOverlay="@style/CircleImageView"
-            android:scaleType="centerCrop"
-            android:src="@drawable/group_24dp_000000_fill0_wght400_grad0_opsz24" />
+    <!-- Действие (под именем) -->
+    <TextView
+        android:id="@+id/tvMessageAction"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textSize="14sp"
+        android:textColor="#818C99"
+        app:layout_constraintTop_toBottomOf="@+id/tvSenderName"
+        app:layout_constraintStart_toStartOf="@+id/tvSenderName"
+        app:layout_constraintEnd_toEndOf="@+id/tvSenderName" />
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="12dp">
+    <!-- Превью (под действием) -->
+    <TextView
+        android:id="@+id/tvMessagePreview"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textSize="13sp"
+        android:textColor="#818C99"
+        android:maxLines="2"
+        android:ellipsize="end"
+        app:layout_constraintTop_toBottomOf="@+id/tvMessageAction"
+        app:layout_constraintStart_toStartOf="@+id/tvSenderName"
+        app:layout_constraintEnd_toEndOf="@+id/tvSenderName" />
 
-            <!-- Заголовок: Кто и что сделал -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+    <!-- Время (под превью) -->
+    <TextView
+        android:id="@+id/tvMessageTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textSize="12sp"
+        android:textColor="#9E9E9E"
+        app:layout_constraintTop_toBottomOf="@+id/tvMessagePreview"
+        app:layout_constraintStart_toStartOf="@+id/tvSenderName" />
 
-                <TextView
-                    android:id="@+id/tvSenderName"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="#222222"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:background="?attr/selectableItemBackground" />
-
-                <TextView
-                    android:id="@+id/tvMessageAction"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:textSize="14sp"
-                    android:textColor="#818C99" />
-            </LinearLayout>
-
-            <!-- Текст превью -->
-            <TextView
-                android:id="@+id/tvMessagePreview"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textSize="13sp"
-                android:textColor="#818C99"
-                android:maxLines="2"
-                android:ellipsize="end" />
-
-            <!-- Время -->
-            <TextView
-                android:id="@+id/tvMessageTime"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textSize="12sp"
-                android:textColor="#9E9E9E" />
-        </LinearLayout>
-
-        <!-- Индикатор непрочитанного -->
-        <View
-            android:id="@+id/viewUnreadIndicator"
-            android:layout_width="10dp"
-            android:layout_height="10dp"
-            android:background="@drawable/circle_background_blue"
-            android:visibility="gone" />
-    </LinearLayout>
+    <!-- Индикатор непрочитанного (справа по центру аватарки) -->
+    <View
+        android:id="@+id/viewUnreadIndicator"
+        android:layout_width="10dp"
+        android:layout_height="10dp"
+        android:background="@drawable/circle_background_blue"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@+id/ivMessageIcon"
+        app:layout_constraintBottom_toBottomOf="@+id/ivMessageIcon"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- Тонкий разделитель внизу -->
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#E7E8EC"/>
+        android:background="#E7E8EC"
+        app:layout_constraintTop_toBottomOf="@+id/tvMessageTime"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_marginTop="12dp" />
 
-</LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>
