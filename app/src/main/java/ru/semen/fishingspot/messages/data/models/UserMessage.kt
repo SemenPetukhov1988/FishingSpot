@@ -11,5 +11,5 @@ data class UserMessage(
     val type: MessageTypeV2 = MessageTypeV2.SYSTEM,
     val anchorId: String = "",          // Ссылка на якорь (если тип ANCHOR_*)
     val isRead: Boolean = false,        // Прочитано (nullable логика на стороне клиента)
-    val createdAt: Long = 0L            // Время создания (мс)
-)
+    val createdAt: Long = 0L,
+    val contentText: String? = null )

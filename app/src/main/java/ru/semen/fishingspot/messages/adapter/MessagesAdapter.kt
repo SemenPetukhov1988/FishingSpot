@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +17,7 @@ import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.*
 import ru.semen.fishingspot.messages.data.*
 import ru.semen.fishingspot.messages.data.enums.AnchorType
+import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
 import ru.semen.fishingspot.messages.data.enums.ReplyType
 import ru.semen.fishingspot.messages.data.models.AnchorReply
 import ru.semen.fishingspot.utils.loadUserAvatar
@@ -43,13 +45,21 @@ class MessagesAdapter(
         const val VIEW_TYPE_REPLY_NOTIFICATION = 3
         const val VIEW_TYPE_ANCHOR_NOTIFICATION = 4
         const val VIEW_TYPE_GOING_FISHING_ANCHOR = 5
+        // ✅ НОВЫЙ ТИП ДЛЯ УВЕДОМЛЕНИЙ О КОММЕНТАРИЯХ
+        const val VIEW_TYPE_COMMENT_NOTIFICATION = 6
     }
 
     fun getItemAt(position: Int): FeedItem? =
         if (position in 0 until itemCount) getItem(position) else null
 
     override fun getItemViewType(position: Int): Int = when (val item = getItem(position)) {
-        is SimpleMessageItem -> if (item.message.type.value == "NEW_FRIEND") VIEW_TYPE_FRIEND_REQUEST else VIEW_TYPE_SIMPLE_MESSAGE
+        is SimpleMessageItem -> when (item.message.type) {
+            MessageTypeV2.NEW_FRIEND -> VIEW_TYPE_FRIEND_REQUEST
+            // ✅ НАПРАВЛЯЕМ НОВЫЕ ТИПЫ В ОТДЕЛЬНЫЙ VIEWHOLDER
+            MessageTypeV2.COMMENT_ON_SPOT,
+            MessageTypeV2.REPLY_TO_COMMENT -> VIEW_TYPE_COMMENT_NOTIFICATION
+            else -> VIEW_TYPE_SIMPLE_MESSAGE
+        }
         is AnchorGroupItem -> VIEW_TYPE_ANCHOR_GROUP
         is GoingFishingAnchorItem -> VIEW_TYPE_GOING_FISHING_ANCHOR
         is AnchorNotificationItem -> VIEW_TYPE_ANCHOR_NOTIFICATION
@@ -63,6 +73,10 @@ class MessagesAdapter(
         VIEW_TYPE_GOING_FISHING_ANCHOR -> GoingFishingAnchorViewHolder(ItemGoingFishingAnchorBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_ANCHOR_NOTIFICATION -> IncomingSignalViewHolder(ItemOnFishingSignalBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_REPLY_NOTIFICATION -> ReplyNotifViewHolder(ItemMessageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+        // ✅ СОЗДАЕМ НОВЫЙ VIEWHOLDER ДЛЯ КОММЕНТАРИЕВ
+        VIEW_TYPE_COMMENT_NOTIFICATION -> CommentNotifViewHolder(
+            ItemCommentNotificationBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        )
         else -> throw IllegalArgumentException("Unknown view type: $viewType")
     }
 
@@ -75,6 +89,8 @@ class MessagesAdapter(
             is GoingFishingAnchorViewHolder -> holder.bind(item as GoingFishingAnchorItem)
             is IncomingSignalViewHolder -> holder.bind(item as AnchorNotificationItem)
             is ReplyNotifViewHolder -> holder.bind(item as AnchorReplyNotificationItem)
+            // ✅ БИНДИМ НОВЫЙ ТИП
+            is CommentNotifViewHolder -> holder.bind(item as SimpleMessageItem)
         }
     }
 
@@ -220,7 +236,7 @@ class MessagesAdapter(
         }
     }
 
-    // 6. Уведомление об ответе
+    // 6. Уведомление об ответе на якорь
     inner class ReplyNotifViewHolder(private val binding: ItemMessageBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorReplyNotificationItem) {
             val notif = item.notification
@@ -231,6 +247,41 @@ class MessagesAdapter(
             binding.tvMessageTime.text = getTimeAgo(notif.createdAt)
             binding.viewUnreadIndicator.visibility = if (notif.isRead) View.GONE else View.VISIBLE
             binding.root.setOnClickListener { onSenderClick?.invoke(item) }
+        }
+    }
+
+    // ✅ 7. НОВЫЙ VIEWHOLDER ДЛЯ УВЕДОМЛЕНИЙ О КОММЕНТАРИЯХ
+    inner class CommentNotifViewHolder(private val binding: ItemCommentNotificationBinding) : RecyclerView.ViewHolder(binding.root) {
+        fun bind(item: SimpleMessageItem) {
+            val msg = item.message
+
+            // 1. Загружаем аватарку автора комментария
+            binding.ivCommentAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
+
+            // 2. Формируем единый заголовок: "Имя + Действие"
+            val actionText = when (msg.type) {
+                MessageTypeV2.COMMENT_ON_SPOT -> "прокомментировал(а) вашу точку"
+                MessageTypeV2.REPLY_TO_COMMENT -> "ответил(а) на ваш комментарий"
+                else -> ""
+            }
+            binding.tvCommentHeader.text = "${msg.senderName.ifEmpty { "Рыбак" }} $actionText"
+
+            // 3. Время (мелким шрифтом под текстом)
+            binding.tvCommentTime.text = getTimeAgo(msg.createdAt)
+
+            // 4. Превью текста комментария (скрываем, если пусто)
+            if (!msg.contentText.isNullOrEmpty()) {
+                binding.tvCommentPreview.text = "«${msg.contentText}»"
+                binding.tvCommentPreview.visibility = View.VISIBLE
+            } else {
+                binding.tvCommentPreview.visibility = View.GONE
+            }
+
+            // 5. ЗАГЛУШКА КЛИКА
+            binding.root.setOnClickListener {
+                Log.d("COMMENT_NOTIF", "Клик по уведомлению: type=${msg.type}, anchorId=${msg.anchorId}")
+                // TODO: Реализовать переход к точке или ветке комментариев
+            }
         }
     }
 

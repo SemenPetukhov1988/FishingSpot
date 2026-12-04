@@ -39,8 +39,12 @@ enum class MessageTypeV2(val value: String) {
     ANCHOR_ON_FISHING("ANCHOR_ON_FISHING"),
     ANCHOR_GOING_FISHING("ANCHOR_GOING_FISHING"),
     SPOT_REQUEST("SPOT_REQUEST"),
-    ANCHOR_REPLY("ANCHOR_REPLY"), // Уведомление автору якоря об ответе
-    SYSTEM("SYSTEM");
+    ANCHOR_REPLY("ANCHOR_REPLY"),
+    SYSTEM("SYSTEM"),
+
+    // ✅ НОВЫЕ ТИПЫ ДЛЯ КОММЕНТАРИЕВ
+    COMMENT_ON_SPOT("COMMENT_ON_SPOT"),
+    REPLY_TO_COMMENT("REPLY_TO_COMMENT");
 
     companion object {
         fun fromString(value: String): MessageTypeV2 {

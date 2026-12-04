@@ -46,6 +46,7 @@ class MessagesRepository(private val context: Context) {
     suspend fun getFeedItems(userId: String): Result<List<FeedItem>> = withContext(Dispatchers.IO) {
         Log.d(TAG, "▶️ [getFeedItems] START. userId='$userId'")
         try {
+            // 1. Загружаем мои якоря (без изменений)
             val anchorsResp = AppwriteManager.databases.listDocuments(
                 DB_ID, ANCHORS_COL_ID,
                 listOf(Query.equal("userId", userId), Query.orderDesc("createdAt"), Query.limit(100))
@@ -54,6 +55,7 @@ class MessagesRepository(private val context: Context) {
             val myAnchorIds = myAnchors.map { it.id }
             Log.d(TAG, "📥 Моих якорей: ${myAnchors.size}")
 
+            // 2. Загружаем все входящие уведомления (теперь включая комментарии)
             val messagesResp = AppwriteManager.databases.listDocuments(
                 DB_ID, MESSAGES_COL_ID,
                 listOf(Query.equal("recipientId", userId), Query.orderDesc("createdAt"), Query.limit(100))
@@ -74,6 +76,7 @@ class MessagesRepository(private val context: Context) {
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")
 
+            // 3. Загружаем ответы на МОИ якоря (без изменений)
             val repliesByAnchor = mutableMapOf<String, List<AnchorReply>>()
             if (myAnchorIds.isNotEmpty()) {
                 val repliesResp = AppwriteManager.databases.listDocuments(
@@ -103,6 +106,7 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
+            // 4. Загружаем якоря ДРУЗЕЙ (только для уведомлений об якорях)
             val friendAnchorIds = userMessages
                 .filter { it.anchorId.isNotEmpty() && it.anchorId !in myAnchorIds }
                 .filter { it.type in setOf(MessageTypeV2.ANCHOR_ON_FISHING, MessageTypeV2.ANCHOR_GOING_FISHING, MessageTypeV2.SPOT_REQUEST) }
@@ -122,7 +126,10 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
+            // 5. Формируем итоговую ленту
             val feedItems = mutableListOf<FeedItem>()
+
+            // Добавляем мои якоря с ответами
             for (anchor in myAnchors) {
                 val replies = repliesByAnchor[anchor.id] ?: emptyList()
                 if (anchor.type == AnchorType.GOING_FISHING) {
@@ -131,8 +138,11 @@ class MessagesRepository(private val context: Context) {
                     feedItems.add(AnchorGroupItem(anchor, replies))
                 }
             }
+
+            // ✅ ОБРАБОТКА УВЕДОМЛЕНИЙ (добавлена поддержка комментариев)
             for (msg in userMessages) {
                 when (msg.type) {
+                    // Уведомления об якорях друзей (логика без изменений)
                     MessageTypeV2.ANCHOR_ON_FISHING,
                     MessageTypeV2.ANCHOR_GOING_FISHING,
                     MessageTypeV2.SPOT_REQUEST -> {
@@ -143,13 +153,19 @@ class MessagesRepository(private val context: Context) {
                             feedItems.add(SimpleMessageItem(message = msg))
                         }
                     }
-                    // ✅ ANCHOR_REPLY больше НЕ добавляем в ленту
-                    MessageTypeV2.ANCHOR_REPLY -> { /* пропускаем */ }
+
+                    // ✅ НОВЫЕ ТИПЫ: Просто добавляем как простые сообщения
+                    MessageTypeV2.COMMENT_ON_SPOT,
+                    MessageTypeV2.REPLY_TO_COMMENT -> {
+                        feedItems.add(SimpleMessageItem(message = msg))
+                    }
+
+                    // Остальные типы (друзья, система)
                     else -> feedItems.add(SimpleMessageItem(message = msg))
                 }
             }
 
-            // ✅ ПРЕДЗАГРУЗКА АВАТАРОК
+            // 6. Предзагрузка аватарок (без изменений)
             try {
                 val senderIds = feedItems.mapNotNull {
                     when (it) {
@@ -306,7 +322,6 @@ class MessagesRepository(private val context: Context) {
         }
     }
 
-    // ✅ SENDREPLY БЕЗ УВЕДОМЛЕНИЯ АВТОРУ
     suspend fun sendReply(
         userId: String,
         userName: String,
