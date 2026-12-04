@@ -15,7 +15,6 @@
         android:paddingTop="12dp"
         android:paddingBottom="12dp">
 
-        <!-- ✅ ИКОНКА + ТЕКСТ ЯКОРЯ -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -35,32 +34,25 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textSize="15sp"
+                android:textSize="16sp"
+                android:textStyle="bold"
                 android:textColor="#000000"
                 android:lineSpacingExtra="3dp" />
 
         </LinearLayout>
 
-        <!-- ✅ КНОПКА "ПОДРОБНЕЕ" СРАЗУ ПОСЛЕ ТЕКСТА (справа) -->
+        <!-- ✅ Дата — чуть крупнее и жирнее -->
         <TextView
-            android:id="@+id/btnShowDetails"
-            android:layout_width="wrap_content"
+            android:id="@+id/tvPlannedDate"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="end"
             android:layout_marginTop="4dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:text="Подробнее"
-            android:textAllCaps="false"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textColor="#2688EB"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true" />
+            android:textStyle="bold"
+            android:gravity="end"
+            android:visibility="gone" />
 
-        <!-- Контейнер для ответов -->
         <LinearLayout
             android:id="@+id/containerReplies"
             android:layout_width="match_parent"
@@ -69,7 +61,6 @@
             android:orientation="vertical"
             android:visibility="gone" />
 
-        <!-- Нижняя строка: только счетчик ответов -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -81,9 +72,31 @@
                 android:id="@+id/tvRepliesCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="13sp"
+                android:textSize="14sp"
+                android:textStyle="bold"
                 android:textColor="#818C99"
                 android:visibility="gone"/>
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnShowDetails"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Подробнее"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
+                android:textColor="#2688EB"
+                app:cornerRadius="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp" />
 
         </LinearLayout>
 

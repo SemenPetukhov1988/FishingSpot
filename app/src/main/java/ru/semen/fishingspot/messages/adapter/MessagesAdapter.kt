@@ -177,19 +177,17 @@ class MessagesAdapter(
         }
     }
 
-    // 5. ЧУЖОЙ якорь (друг)
     // 5. ЧУЖОЙ якорь (друг) — уведомления "на рыбалке", "планирует" и т.д.
     inner class IncomingSignalViewHolder(private val binding: ItemOnFishingSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorNotificationItem) {
             val msg = item.message
             val anchor = item.anchor
-
-            // ✅ ЗАГРУЗКА АВАТАРКИ ОТПРАВИТЕЛЯ
-            binding.ivSenderAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
-
             binding.tvTime.text = getTimeAgo(msg.createdAt)
             binding.btnShowOnMap.visibility = View.GONE
             binding.btnWishGoodFishing.visibility = View.GONE
+
+            // ✅ ПРАВИЛЬНАЯ ЗАГРУЗКА АВАТАРКИ (с двумя параметрами)
+            binding.ivSenderAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
             when (anchor.type) {
                 AnchorType.ON_FISHING -> {
@@ -197,18 +195,23 @@ class MessagesAdapter(
                     binding.btnShowOnMap.visibility = View.VISIBLE
                     binding.btnShowOnMap.setOnClickListener { onShowMapClick?.invoke(item) }
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
+                    binding.btnWishGoodFishing.text = "Хорошей рыбалки!"
                     binding.btnWishGoodFishing.setOnClickListener { onWishGoodFishingClick?.invoke(msg.anchorId) }
                 }
                 AnchorType.GOING_FISHING -> {
-                    binding.tvSenderName.text = "${msg.senderName} спрашивает: стоит ли туда ехать? 🎣"
+                    binding.tvSenderName.text = "${msg.senderName} спрашивает: стоит ли туда ехать на рыбалку? 🎣"
+                    binding.btnShowOnMap.visibility = View.GONE
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
+                    binding.btnWishGoodFishing.text = "Посмотреть на карте и ответить"
                     binding.btnWishGoodFishing.setOnClickListener {
                         onReplyToGoingFishingClick?.invoke(anchor.lat, anchor.lon, msg.anchorId, msg.senderId)
                     }
                 }
                 AnchorType.REQUEST_SPOT -> {
-                    binding.tvSenderName.text = "${msg.senderName} просит дать точку 🎣"
+                    binding.tvSenderName.text = "${msg.senderName} просит дать точку для рыбалки 🎣"
+                    binding.btnShowOnMap.visibility = View.GONE
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
+                    binding.btnWishGoodFishing.text = "Отправить рекомендацию"
                     binding.btnWishGoodFishing.setOnClickListener { onRecommendSpotClick?.invoke(msg.anchorId) }
                 }
             }
@@ -240,11 +243,9 @@ class MessagesAdapter(
             LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_spot_recommendation_reply, parent, false).apply {
 
-                    // ✅ ЗАГРУЗКА АВАТАРКИ В РЕКОМЕНДАЦИИ
                     findViewById<ImageView>(R.id.ivRecAvatar)
                         .loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
 
-                    // ✅ ФОРМАТИРОВАНИЕ ТЕКСТА: Имя синим + Сообщение черным
                     val recTextView = findViewById<TextView>(R.id.tvRecText)
                     val fullText = "${reply.senderName}: ${reply.replyText}"
                     val spannable = SpannableString(fullText)
@@ -256,7 +257,6 @@ class MessagesAdapter(
                     )
                     recTextView.text = spannable
 
-                    // ✅ КЛИК ПО ТЕКСТОВОЙ ССЫЛКЕ (вместо MaterialButton)
                     findViewById<TextView>(R.id.btnShowRecMap).setOnClickListener {
                         onShowRecommendationMapClick?.invoke(reply.recSpotLat, reply.recSpotLon, reply.senderName)
                     }
@@ -267,7 +267,6 @@ class MessagesAdapter(
                     val tvText = findViewById<TextView>(R.id.tvReplyText)
                     val tvTime = findViewById<TextView>(R.id.tvReplyTime)
 
-                    // ✅ ЗАГРУЗКА АВАТАРКИ В ОБЫЧНОМ ОТВЕТЕ
                     findViewById<ImageView>(R.id.ivReplyAvatar)
                         .loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
 

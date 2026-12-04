@@ -64,7 +64,6 @@ class MessagesRepository(private val context: Context) {
                     id = doc.id,
                     senderId = d["senderId"] as? String ?: "",
                     senderName = d["senderName"] as? String ?: "",
-                    // ✅ ЧИТАЕМ АВАТАРКУ ИЗ УВЕДОМЛЕНИЯ
                     senderAvatarUrl = d["senderAvatarUrl"] as? String ?: "",
                     recipientId = d["recipientId"] as? String ?: "",
                     type = MessageTypeV2.fromString(d["type"] as? String ?: ""),
@@ -144,12 +143,13 @@ class MessagesRepository(private val context: Context) {
                             feedItems.add(SimpleMessageItem(message = msg))
                         }
                     }
-                    MessageTypeV2.ANCHOR_REPLY -> feedItems.add(AnchorReplyNotificationItem(notification = msg))
+                    // ✅ ANCHOR_REPLY больше НЕ добавляем в ленту
+                    MessageTypeV2.ANCHOR_REPLY -> { /* пропускаем */ }
                     else -> feedItems.add(SimpleMessageItem(message = msg))
                 }
             }
 
-            // ✅ ПРЕДЗАГРУЗКА АВАТАРОК ДЛЯ КЭША (страховка для старых уведомлений)
+            // ✅ ПРЕДЗАГРУЗКА АВАТАРОК
             try {
                 val senderIds = feedItems.mapNotNull {
                     when (it) {
@@ -227,10 +227,6 @@ class MessagesRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Создание якоря + отправка уведомлений друзьям
-     * ✅ ТЕПЕРЬ СОХРАНЯЕТ SENDERAVATARURL В УВЕДОМЛЕНИЯХ
-     */
     suspend fun createAnchor(
         userId: String,
         userName: String,
@@ -242,7 +238,6 @@ class MessagesRepository(private val context: Context) {
         receiverId: String = ""
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // ✅ ПОЛУЧАЕМ АВАТАРКУ ОТПРАВИТЕЛЯ ПЕРЕД СОЗДАНИЕМ
             val senderAvatarUrl = ProfileCache.getAvatar(userId)
 
             val anchorId = io.appwrite.ID.unique()
@@ -291,7 +286,6 @@ class MessagesRepository(private val context: Context) {
                         mapOf(
                             "senderId" to userId,
                             "senderName" to userName,
-                            // ✅ ДОБАВЛЕНО ПОЛЕ АВАТАРКИ
                             "senderAvatarUrl" to senderAvatarUrl,
                             "recipientId" to friendId,
                             "type" to msgType.value,
@@ -312,10 +306,7 @@ class MessagesRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Отправка ответа на якорь + уведомление автору
-     * ✅ ТЕПЕРЬ СОХРАНЯЕТ SENDERAVATARURL В УВЕДОМЛЕНИИ ОБ ОТВЕТЕ
-     */
+    // ✅ SENDREPLY БЕЗ УВЕДОМЛЕНИЯ АВТОРУ
     suspend fun sendReply(
         userId: String,
         userName: String,
@@ -341,30 +332,7 @@ class MessagesRepository(private val context: Context) {
                     "createdAt" to System.currentTimeMillis()
                 )
             )
-
-            try {
-                val anchorDoc = AppwriteManager.databases.getDocument(DB_ID, ANCHORS_COL_ID, anchorId)
-                val authorId = anchorDoc.data["userId"] as? String ?: ""
-                if (authorId.isNotEmpty() && authorId != userId) {
-                    // ✅ ПОЛУЧАЕМ АВАТАРКУ ОТВЕТИВШЕГО ДЛЯ УВЕДОМЛЕНИЯ
-                    val replySenderAvatar = ProfileCache.getAvatar(userId)
-
-                    AppwriteManager.databases.createDocument(
-                        DB_ID, MESSAGES_COL_ID, io.appwrite.ID.unique(),
-                        mapOf(
-                            "senderId" to userId,
-                            "senderName" to userName,
-                            // ✅ ДОБАВЛЕНО ПОЛЕ АВАТАРКИ В УВЕДОМЛЕНИЕ
-                            "senderAvatarUrl" to replySenderAvatar,
-                            "recipientId" to authorId,
-                            "type" to MessageTypeV2.ANCHOR_REPLY.value,
-                            "anchorId" to anchorId,
-                            "isRead" to false,
-                            "createdAt" to System.currentTimeMillis()
-                        )
-                    )
-                }
-            } catch (_: Exception) { }
+            Log.d(TAG, "✅ Ответ создан (без уведомления автору)")
 
             Result.success(Unit)
         } catch (e: Exception) {
