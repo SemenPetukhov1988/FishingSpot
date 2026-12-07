@@ -19,19 +19,26 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private var _binding: FragmentCommentsBottomSheetBinding? = null
     private val binding get() = _binding!!
 
-    // Используем общий ViewModel для комментариев
     private val commentViewModel: CommentViewModel by activityViewModels()
-
-    // Переменная для хранения ID комментария, на который отвечаем
     private var replyingToCommentId: String? = null
+
+    // ✅ НОВОЕ: ID комментария для подсветки (теперь берется из уведомления)
+    private var highlightCommentId: String? = null
 
     companion object {
         private const val ARG_SPOT_ID = "spot_id"
+        private const val ARG_HIGHLIGHT_COMMENT_ID = "highlight_comment_id"
 
-        fun newInstance(spotId: String): CommentsBottomSheetDialogFragment {
+        fun newInstance(
+            spotId: String,
+            highlightCommentId: String? = null
+        ): CommentsBottomSheetDialogFragment {
             return CommentsBottomSheetDialogFragment().apply {
                 arguments = Bundle().apply {
                     putString(ARG_SPOT_ID, spotId)
+                    highlightCommentId?.let {
+                        putString(ARG_HIGHLIGHT_COMMENT_ID, it)
+                    }
                 }
             }
         }
@@ -48,19 +55,31 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val spotId = arguments?.getString(ARG_SPOT_ID) ?: ""
+        // ✅ СЧИТЫВАЕМ ID ПОДСВЕТКИ ИЗ АРГУМЕНТОВ
+        highlightCommentId = arguments?.getString(ARG_HIGHLIGHT_COMMENT_ID)
 
-        // ✅ Инициализация адаптера с обработчиком клика "Ответить"
-        val adapter = CommentsAdapter(onReplyClick = { comment ->
-            startReplyMode(comment.id, comment.userName)
-        })
+        // ✅ Передаем highlightCommentId в адаптер
+        val adapter = CommentsAdapter(
+            onReplyClick = { comment -> startReplyMode(comment.id, comment.userName) },
+            highlightCommentId = highlightCommentId
+        )
 
         binding.rvComments.layoutManager = LinearLayoutManager(requireContext())
         binding.rvComments.adapter = adapter
 
-        // Наблюдатели ViewModel (LiveData)
         commentViewModel.comments.observe(viewLifecycleOwner) { list ->
             adapter.submitList(list)
             updateEmptyState(list.size)
+
+            // ✅ После загрузки данных выполняем скролл к нужному комментарию
+            if (!highlightCommentId.isNullOrEmpty()) {
+                val position = list.indexOfFirst { it.id == highlightCommentId }
+                if (position != -1) {
+                    binding.rvComments.post {
+                        binding.rvComments.scrollToPosition(position)
+                    }
+                }
+            }
         }
 
         commentViewModel.error.observe(viewLifecycleOwner) { err ->
@@ -69,10 +88,8 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
-        // Загружаем комментарии при открытии
         commentViewModel.loadComments(spotId)
 
-        // ✅ Отправка комментария или ответа
         binding.btnSendComment.setOnClickListener {
             val text = binding.etCommentInput.text.toString().trim()
             if (text.isEmpty()) return@setOnClickListener
@@ -81,20 +98,18 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 context = requireContext(),
                 spotId = spotId,
                 text = text,
-                parentId = replyingToCommentId // Передаем ID родителя, если есть
+                parentId = replyingToCommentId
             )
 
             binding.etCommentInput.text?.clear()
-            cancelReplyMode() // Сбрасываем режим после отправки
+            cancelReplyMode()
         }
 
-        // ✅ Кнопка отмены ответа
         binding.btnCancelReply.setOnClickListener {
             cancelReplyMode()
         }
     }
 
-    // ✅ Метод включения режима ответа
     private fun startReplyMode(commentId: String, userName: String) {
         replyingToCommentId = commentId
         binding.layoutReplyIndicator.visibility = View.VISIBLE
@@ -103,7 +118,6 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
         binding.etCommentInput.requestFocus()
     }
 
-    // ✅ Метод выключения режима ответа
     private fun cancelReplyMode() {
         replyingToCommentId = null
         binding.layoutReplyIndicator.visibility = View.GONE

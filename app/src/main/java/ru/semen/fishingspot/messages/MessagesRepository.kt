@@ -71,7 +71,10 @@ class MessagesRepository(private val context: Context) {
                     type = MessageTypeV2.fromString(d["type"] as? String ?: ""),
                     anchorId = d["anchorId"] as? String ?: "",
                     isRead = d["isRead"] as? Boolean ?: false,
-                    createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L
+                    createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L,
+                    relatedSpotId = d["relatedSpotId"] as? String,
+                    // ✅ ЧИТАЕМ НОВОЕ ПОЛЕ ДЛЯ ПОДСВЕТКИ КОММЕНТАРИЯ
+                    highlightCommentId = d["highlightCommentId"] as? String
                 )
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")

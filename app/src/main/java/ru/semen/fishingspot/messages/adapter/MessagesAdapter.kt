@@ -1,6 +1,7 @@
 package ru.semen.fishingspot.messages.adapter
 
 import android.graphics.Color
+import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -10,6 +11,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.navigation.NavOptions
+import androidx.navigation.Navigation.findNavController
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -45,7 +49,6 @@ class MessagesAdapter(
         const val VIEW_TYPE_REPLY_NOTIFICATION = 3
         const val VIEW_TYPE_ANCHOR_NOTIFICATION = 4
         const val VIEW_TYPE_GOING_FISHING_ANCHOR = 5
-        // ✅ НОВЫЙ ТИП ДЛЯ УВЕДОМЛЕНИЙ О КОММЕНТАРИЯХ
         const val VIEW_TYPE_COMMENT_NOTIFICATION = 6
     }
 
@@ -55,7 +58,6 @@ class MessagesAdapter(
     override fun getItemViewType(position: Int): Int = when (val item = getItem(position)) {
         is SimpleMessageItem -> when (item.message.type) {
             MessageTypeV2.NEW_FRIEND -> VIEW_TYPE_FRIEND_REQUEST
-            // ✅ НАПРАВЛЯЕМ НОВЫЕ ТИПЫ В ОТДЕЛЬНЫЙ VIEWHOLDER
             MessageTypeV2.COMMENT_ON_SPOT,
             MessageTypeV2.REPLY_TO_COMMENT -> VIEW_TYPE_COMMENT_NOTIFICATION
             else -> VIEW_TYPE_SIMPLE_MESSAGE
@@ -73,7 +75,6 @@ class MessagesAdapter(
         VIEW_TYPE_GOING_FISHING_ANCHOR -> GoingFishingAnchorViewHolder(ItemGoingFishingAnchorBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_ANCHOR_NOTIFICATION -> IncomingSignalViewHolder(ItemOnFishingSignalBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_REPLY_NOTIFICATION -> ReplyNotifViewHolder(ItemMessageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
-        // ✅ СОЗДАЕМ НОВЫЙ VIEWHOLDER ДЛЯ КОММЕНТАРИЕВ
         VIEW_TYPE_COMMENT_NOTIFICATION -> CommentNotifViewHolder(
             ItemCommentNotificationBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         )
@@ -89,12 +90,11 @@ class MessagesAdapter(
             is GoingFishingAnchorViewHolder -> holder.bind(item as GoingFishingAnchorItem)
             is IncomingSignalViewHolder -> holder.bind(item as AnchorNotificationItem)
             is ReplyNotifViewHolder -> holder.bind(item as AnchorReplyNotificationItem)
-            // ✅ БИНДИМ НОВЫЙ ТИП
             is CommentNotifViewHolder -> holder.bind(item as SimpleMessageItem)
         }
     }
 
-    // 1. Simple message (SYSTEM, FRIEND_ACCEPTED и т.д.)
+    // 1. Simple message
     inner class SimpleMsgViewHolder(private val binding: ItemMessageBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SimpleMessageItem) {
             val msg = item.message
@@ -129,7 +129,7 @@ class MessagesAdapter(
         }
     }
 
-    // 3. МОЙ якорь (ON_FISHING, REQUEST_SPOT)
+    // 3. Мой якорь
     inner class AnchorGroupViewHolder(private val binding: ItemAnchorSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorGroupItem) {
             val anchor = item.anchor
@@ -161,7 +161,7 @@ class MessagesAdapter(
         }
     }
 
-    // 4. МОЙ якорь (GOING_FISHING)
+    // 4. Мой якорь (GOING_FISHING)
     inner class GoingFishingAnchorViewHolder(private val binding: ItemGoingFishingAnchorBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: GoingFishingAnchorItem) {
             val anchor = item.anchor
@@ -169,12 +169,6 @@ class MessagesAdapter(
 
             binding.ivAnchorIcon.setImageResource(android.R.drawable.ic_menu_today)
             binding.ivAnchorIcon.setColorFilter(Color.parseColor("#2688EB"))
-
-            val dateStr = if (anchor.plannedDate > 0) {
-                "📅 ${SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(Date(anchor.plannedDate))}"
-            } else ""
-//            binding.tvPlannedDate.text = dateStr
-//            binding.tvPlannedDate.visibility = if (dateStr.isNotEmpty()) View.VISIBLE else View.GONE
 
             binding.containerReplies.removeAllViews()
             binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
@@ -193,7 +187,7 @@ class MessagesAdapter(
         }
     }
 
-    // 5. ЧУЖОЙ якорь (друг) — уведомления "на рыбалке", "планирует" и т.д.
+    // 5. Чужой якорь
     inner class IncomingSignalViewHolder(private val binding: ItemOnFishingSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorNotificationItem) {
             val msg = item.message
@@ -202,7 +196,6 @@ class MessagesAdapter(
             binding.btnShowOnMap.visibility = View.GONE
             binding.btnWishGoodFishing.visibility = View.GONE
 
-            // ✅ ПРАВИЛЬНАЯ ЗАГРУЗКА АВАТАРКИ (с двумя параметрами)
             binding.ivSenderAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
             when (anchor.type) {
@@ -250,7 +243,7 @@ class MessagesAdapter(
         }
     }
 
-    // ✅ 7. НОВЫЙ VIEWHOLDER ДЛЯ УВЕДОМЛЕНИЙ О КОММЕНТАРИЯХ
+    // ✅ 7. НОВЫЙ VIEWHOLDER ДЛЯ УВЕДОМЛЕНИЙ О КОММЕНТАРИЯХ С ИСПРАВЛЕННОЙ ПОДСВЕТКОЙ
     inner class CommentNotifViewHolder(private val binding: ItemCommentNotificationBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SimpleMessageItem) {
             val msg = item.message
@@ -266,10 +259,10 @@ class MessagesAdapter(
             }
             binding.tvCommentHeader.text = "${msg.senderName.ifEmpty { "Рыбак" }} $actionText"
 
-            // 3. Время (мелким шрифтом под текстом)
+            // 3. Время
             binding.tvCommentTime.text = getTimeAgo(msg.createdAt)
 
-            // 4. Превью текста комментария (скрываем, если пусто)
+            // 4. Превью текста комментария
             if (!msg.contentText.isNullOrEmpty()) {
                 binding.tvCommentPreview.text = "«${msg.contentText}»"
                 binding.tvCommentPreview.visibility = View.VISIBLE
@@ -277,10 +270,41 @@ class MessagesAdapter(
                 binding.tvCommentPreview.visibility = View.GONE
             }
 
-            // 5. ЗАГЛУШКА КЛИКА
+            // 5. ✅ РЕАЛЬНАЯ ЛОГИКА КЛИКА И ПЕРЕХОДА
             binding.root.setOnClickListener {
-                Log.d("COMMENT_NOTIF", "Клик по уведомлению: type=${msg.type}, anchorId=${msg.anchorId}")
-                // TODO: Реализовать переход к точке или ветке комментариев
+                val spotId = msg.relatedSpotId
+
+                if (!spotId.isNullOrBlank()) {
+                    try {
+                        val navController = findNavController(binding.root)
+
+                        // ✅ ИСПОЛЬЗУЕМ НОВОЕ ПОЛЕ highlightCommentId ВМЕСТО anchorId
+                        val highlightCommentId = msg.highlightCommentId
+
+                        val bundle = Bundle().apply {
+                            putString("document_id", spotId)
+                            putInt("source_tab", R.id.mainTabsFragment)
+                            highlightCommentId?.let {
+                                putString("highlight_comment_id", it)
+                            }
+                        }
+
+                        navController.navigate(
+                            R.id.spotDetailsFragment,
+                            bundle,
+                            NavOptions.Builder()
+                                .setPopUpTo(R.id.mainTabsFragment, inclusive = false)
+                                .build()
+                        )
+
+                        Log.d("COMMENT_NOTIF", "✅ Переход к точке $spotId (подсветка: $highlightCommentId)")
+                    } catch (e: Exception) {
+                        Log.e("COMMENT_NOTIF", "❌ Ошибка навигации: ${e.message}", e)
+                        Toast.makeText(binding.root.context, "Не удалось открыть точку", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Log.w("COMMENT_NOTIF", "⚠️ relatedSpotId пустой для уведомления ${msg.id}")
+                }
             }
         }
     }

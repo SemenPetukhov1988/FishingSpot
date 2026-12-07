@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="#FFFFFF">
 
-    <!-- ✅ ШАГ 2: TABLAYOUT НАД СПИСКОМ -->
+    <!-- ✅ TABLAYOUT НАД СПИСКОМ -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayout"
         android:layout_width="match_parent"
@@ -20,7 +20,7 @@
         app:tabRippleColor="#1976D2"
         app:tabTextAppearance="@style/TabTextAppearance"/>
 
-    <!-- Существующий контейнер со списком -->
+    <!-- КОНТЕЙНЕР СО СПИСКОМ И ИНДИКАТОРОМ -->
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipeRefresh"
         android:layout_width="match_parent"
@@ -38,7 +38,15 @@
                 android:clipToPadding="false"
                 android:paddingVertical="8dp"/>
 
-            <!-- Пустое состояние (остается как было) -->
+            <!-- ✅ ЦЕНТРАЛЬНЫЙ ПРОГРЕСС-БАР ДЛЯ ПЕРВИЧНОЙ ЗАГРУЗКИ -->
+            <ProgressBar
+                android:id="@+id/progressBar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+
+            <!-- Пустое состояние -->
             <LinearLayout
                 android:id="@+id/layoutEmptyState"
                 android:layout_width="match_parent"
@@ -66,7 +74,7 @@
         </FrameLayout>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
-    <!-- FAB остается на своем месте -->
+    <!-- FAB -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fabAddMessage"
         android:layout_width="wrap_content"

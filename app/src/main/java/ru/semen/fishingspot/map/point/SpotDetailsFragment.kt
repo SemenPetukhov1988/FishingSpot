@@ -21,7 +21,7 @@ import ru.semen.fishingspot.map.point.comment.CommentsBottomSheetDialogFragment
 import ru.semen.fishingspot.map.point.data.FishingSpot
 import ru.semen.fishingspot.utils.NetworkMonitor
 import ru.semen.fishingspot.utils.UserSessionManager
-import ru.semen.fishingspot.utils.loadUserAvatar // ✅ Импорт Extension-функции
+import ru.semen.fishingspot.utils.loadUserAvatar
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -37,6 +37,7 @@ class SpotDetailsFragment : Fragment() {
     private lateinit var networkMonitor: NetworkMonitor
 
     private var documentId: String = ""
+    private var highlightCommentId: String? = null
     private var currentSpot: FishingSpot? = null
     private var sourceTab: Int = R.id.nav_my_places
 
@@ -44,12 +45,20 @@ class SpotDetailsFragment : Fragment() {
         private const val TAG = "SPOT_DETAILS"
         const val ARG_DOCUMENT_ID = "document_id"
         const val ARG_SOURCE_TAB = "source_tab"
+        const val ARG_HIGHLIGHT_COMMENT_ID = "highlight_comment_id"
 
-        fun newInstance(documentId: String, sourceTab: Int = R.id.nav_my_places): SpotDetailsFragment {
+        fun newInstance(
+            documentId: String,
+            sourceTab: Int = R.id.nav_my_places,
+            highlightCommentId: String? = null
+        ): SpotDetailsFragment {
             return SpotDetailsFragment().apply {
                 arguments = Bundle().apply {
                     putString(ARG_DOCUMENT_ID, documentId)
                     putInt(ARG_SOURCE_TAB, sourceTab)
+                    highlightCommentId?.let {
+                        putString(ARG_HIGHLIGHT_COMMENT_ID, it)
+                    }
                 }
             }
         }
@@ -66,6 +75,7 @@ class SpotDetailsFragment : Fragment() {
 
         documentId = arguments?.getString(ARG_DOCUMENT_ID) ?: ""
         sourceTab = arguments?.getInt(ARG_SOURCE_TAB, R.id.nav_my_places) ?: R.id.nav_my_places
+        highlightCommentId = arguments?.getString(ARG_HIGHLIGHT_COMMENT_ID)
 
         if (documentId.isBlank()) {
             Toast.makeText(requireContext(), "Не передан ID точки", Toast.LENGTH_SHORT).show()
@@ -73,7 +83,7 @@ class SpotDetailsFragment : Fragment() {
             return
         }
 
-        Log.d(TAG, "👁️ Открываем точку: $documentId (из таба: $sourceTab)")
+        Log.d(TAG, "👁️ Открываем точку: $documentId (из таба: $sourceTab, подсветка: $highlightCommentId)")
         setupClickListeners()
 
         commentViewModel.comments.observe(viewLifecycleOwner) { list ->
@@ -97,10 +107,22 @@ class SpotDetailsFragment : Fragment() {
             Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
         }
 
+        // ✅ ЛОГИКА АВТООТКРЫТИЯ ШТОРКИ ПРИ ПЕРЕХОДЕ ИЗ УВЕДОМЛЕНИЯ
         spotViewModel.currentSpotDetails.observe(viewLifecycleOwner) { spot ->
             if (_binding == null || spot == null) return@observe
             currentSpot = spot
             render(spot)
+
+            // Если есть ID для подсветки — открываем шторку автоматически
+            if (!highlightCommentId.isNullOrEmpty()) {
+                CommentsBottomSheetDialogFragment.newInstance(
+                    spotId = spot.documentId,
+                    highlightCommentId = highlightCommentId
+                ).show(childFragmentManager, "comments_auto_open")
+
+                // Сбрасываем флаг, чтобы не открывать повторно при повороте экрана
+                highlightCommentId = null
+            }
         }
 
         spotViewModel.isSpotSaved.observe(viewLifecycleOwner) {
@@ -123,7 +145,6 @@ class SpotDetailsFragment : Fragment() {
 
         binding.tvSpotName.text = spot.name
 
-        // ✅ БИНДИНГ ТЕКСТА ПОСТА
         if (!spot.postText.isNullOrEmpty()) {
             binding.tvPostText.visibility = View.VISIBLE
             binding.tvPostText.text = spot.postText
@@ -131,24 +152,22 @@ class SpotDetailsFragment : Fragment() {
             binding.tvPostText.visibility = View.GONE
         }
 
-        // Техническое описание
         binding.tvDescription.text = spot.description.ifEmpty { "Нет описания" }
-
         binding.tvCatchWeight.text = weightText(spot.catchWeight)
 
-        // ✅ ИМЯ АВТОРА + АВАТАРКА
         binding.tvAuthorName.text = if (isAuthor) "Вы (Автор)" else spot.authorName
-        binding.ivAuthorAvatar.loadUserAvatar(spot.authorAvatarUrl, spot.authorId) // ← ЗАГРУЗКА АВАТАРКИ
+        binding.ivAuthorAvatar.loadUserAvatar(spot.authorAvatarUrl, spot.authorId)
 
         binding.tvFishingDate.text = "📅 Рыбалка: " +
                 SimpleDateFormat("dd MMMM yyyy", Locale("ru")).format(Date(spot.createdAt))
 
-        // ФОТО ТОЧКИ
         if (!spot.photoUrl.isNullOrEmpty()) {
             binding.ivSpotPhoto.visibility = View.VISIBLE
             binding.ivPhotoPlaceholder.visibility = View.GONE
-            Glide.with(this).load(spot.photoUrl).fitCenter()
-                .placeholder(R.drawable.add_a_photo_24dp_000000_fill0_wght400_grad0_opsz24__1_)
+            Glide.with(this)
+                .load(spot.photoUrl)
+                .fitCenter()
+                // ✅ Убрали .placeholder(), чтобы не было моргания
                 .error(R.drawable.add_a_photo_24dp_000000_fill0_wght400_grad0_opsz24__1_)
                 .into(binding.ivSpotPhoto)
         } else {
@@ -191,22 +210,37 @@ class SpotDetailsFragment : Fragment() {
         }
     }
 
+    // ✅ УМНАЯ ЛОГИКА КНОПКИ НАЗАД
     private fun setupClickListeners() {
-        val navigateBack = Runnable {
-            if (sourceTab == R.id.nav_fishermen) {
-                findNavController().popBackStack()
-            } else {
-                val bundle = Bundle().apply { putInt("active_tab", sourceTab) }
+        binding.btnBack.setOnClickListener {
+            val navController = findNavController()
+
+            // ✅ ПРОВЕРЯЕМ ПРЕДЫДУЩИЙ ЭКРАН В СТЕКЕ, А НЕ ТЕКУЩИЙ
+            val previousEntry = navController.previousBackStackEntry
+            val previousDestinationId = previousEntry?.destination?.id
+
+            // Если предыдущего экрана нет ИЛИ это не вкладка сообщений —
+            // значит пришли по уведомлению (сообщения были удалены из стека)
+            val isFromNotification = previousDestinationId == null ||
+                    previousDestinationId != R.id.mainTabsFragment
+
+            if (isFromNotification) {
+                // Сценарий А: Пришли из уведомления → явно идем в Сообщения
+                val bundle = Bundle().apply {
+                    putInt("active_tab", R.id.nav_stats)
+                }
                 val navOptions = NavOptions.Builder()
                     .setPopUpTo(R.id.mainTabsFragment, inclusive = false)
                     .setEnterAnim(R.anim.slide_in_left)
                     .setExitAnim(R.anim.slide_out_right)
                     .build()
-                findNavController().navigate(R.id.mainTabsFragment, bundle, navOptions)
+                navController.navigate(R.id.mainTabsFragment, bundle, navOptions)
+            } else {
+                // Сценарий Б: Пришли с карты/ленты → просто возвращаемся назад
+                // Это сохранит состояние карты и не перезагрузит таб
+                navController.popBackStack()
             }
         }
-
-        binding.btnBack.setOnClickListener { navigateBack.run() }
 
         binding.btnNavigate.setOnClickListener {
             val spot = currentSpot ?: return@setOnClickListener
@@ -215,16 +249,22 @@ class SpotDetailsFragment : Fragment() {
             catch (e: Exception) { Toast.makeText(requireContext(), "Не удалось открыть карты", Toast.LENGTH_SHORT).show() }
         }
 
+        // При ручном клике тоже передаем highlightCommentId (если он еще есть)
         binding.tvCommentsCount.setOnClickListener {
-            CommentsBottomSheetDialogFragment.newInstance(currentSpot?.documentId ?: "")
-                .show(childFragmentManager, "comments")
+            CommentsBottomSheetDialogFragment.newInstance(
+                spotId = currentSpot?.documentId ?: "",
+                highlightCommentId = highlightCommentId
+            ).show(childFragmentManager, "comments")
+
+            highlightCommentId = null
         }
 
         binding.btnDeleteSpot.setOnClickListener {
             val id = currentSpot?.documentId ?: return@setOnClickListener
             confirm("Удалить точку?", "Точка будет удалена с сервера навсегда.", "Удалить") {
                 spotViewModel.deleteSpot(id)
-                navigateBack.run()
+                // При удалении всегда возвращаемся через popBackStack или navigate
+                findNavController().popBackStack()
             }
         }
 

@@ -67,12 +67,15 @@ class CommentRepository {
 
                 Log.d(TAG, "👤 Пользователь: $userId ($userName)")
 
-                // 1. Создаем сам комментарий
+                // ✅ ГЕНЕРИРУЕМ ID ЗАРАНЕЕ, ЧТОБЫ ПЕРЕДАТЬ ЕГО В УВЕДОМЛЕНИЕ
+                val newCommentId = ID.unique()
+
+                // 1. Создаем сам комментарий с известным ID
                 Log.d(TAG, "💾 Сохраняем комментарий в коллекцию...")
                 AppwriteManager.databases.createDocument(
                     databaseId = DATABASE_ID,
                     collectionId = COMMENTS_COL_ID,
-                    documentId = ID.unique(),
+                    documentId = newCommentId,
                     data = mapOf(
                         "spotId" to spotId,
                         "parentId" to (parentId ?: "null"),
@@ -83,11 +86,11 @@ class CommentRepository {
                         "authorAvatarUrl" to myAvatarUrl
                     )
                 )
-                Log.d(TAG, "✅ Комментарий успешно сохранен!")
+                Log.d(TAG, "✅ Комментарий успешно сохранен! ID: $newCommentId")
 
-                // 2. Определяем получателя уведомления и создаем его
+                // 2. Передаем ID нового комментария в уведомление
                 Log.d(TAG, "🔔 Запускаем создание уведомления...")
-                createCommentNotification(userId, userName, myAvatarUrl, spotId, parentId, text)
+                createCommentNotification(userId, userName, myAvatarUrl, spotId, parentId, text, newCommentId)
 
                 Result.success(true)
             } catch (e: Exception) {
@@ -102,7 +105,8 @@ class CommentRepository {
         senderAvatarUrl: String?,
         spotId: String,
         parentId: String?,
-        commentText: String
+        commentText: String,
+        newCommentId: String // ✅ НОВЫЙ ПАРАМЕТР
     ) {
         Log.d(NOTIF_TAG, "🔍 [NOTIF START] Определение получателя...")
 
@@ -110,6 +114,10 @@ class CommentRepository {
             val recipientId: String?
             val notificationType: String
             val targetId: String
+
+            // ✅ ИСПРАВЛЕНИЕ: ПОДСВЕЧИВАЕМ НОВЫЙ КОММЕНТАРИЙ ВСЕГДА
+            // Будь то ответ на другой коммент или новый коммент к точке
+            val highlightId: String? = newCommentId
 
             if (!parentId.isNullOrEmpty() && parentId != "null") {
                 // Сценарий Б: Ответ на комментарий
@@ -166,7 +174,10 @@ class CommentRepository {
                     "anchorId" to targetId,
                     "contentText" to commentText,
                     "isRead" to false,
-                    "createdAt" to System.currentTimeMillis()
+                    "createdAt" to System.currentTimeMillis(),
+                    "relatedSpotId" to spotId,
+                    // ✅ ПЕРЕДАЕМ ТОЧНЫЙ ID КОММЕНТАРИЯ ДЛЯ ПОДСВЕТКИ
+                    "highlightCommentId" to highlightId
                 )
             )
             Log.d(NOTIF_TAG, "🎉 УВЕДОМЛЕНИЕ УСПЕШНО СОЗДАНО ДЛЯ $recipientId")

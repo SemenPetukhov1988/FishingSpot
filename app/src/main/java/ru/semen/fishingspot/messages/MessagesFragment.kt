@@ -51,9 +51,9 @@ class MessagesFragment : Fragment() {
         setupTabs()
         setupAdapter()
         setupSwipeToDelete()
-        observeUiState()
+        observeUiState() // ✅ Управляет и ProgressBar, и SwipeRefresh
         observeFeed()
-        observeMessages() // ✅ Тост-канал
+        observeMessages()
 
         binding.fabAddMessage.setOnClickListener {
             SignalTypeBottomSheet().show(childFragmentManager, "signal_type_sheet")
@@ -62,12 +62,11 @@ class MessagesFragment : Fragment() {
         binding.swipeRefresh.setOnRefreshListener {
             messagesViewModel.refresh()
         }
-        // Убрали loadFeed() отсюда, чтобы не было двойной загрузки
     }
 
     override fun onResume() {
         super.onResume()
-        messagesViewModel.loadFeed() // Загружаем только тут
+        messagesViewModel.loadFeed()
     }
 
     private fun setupTabs() {
@@ -135,7 +134,6 @@ class MessagesFragment : Fragment() {
             onDeleteMessageClick = { messageId ->
                 messagesViewModel.declineFriendRequest(messageId)
             },
-            // ✅ ЭТО БЫЛО ПУСТО — ВОТ ПРИЧИНА!
             onShowDetailsClick = { lat, lon, dateMillis ->
                 ViewSpotMapDialog.newInstance(lat, lon, dateMillis)
                     .show(childFragmentManager, "view_spot_map")
@@ -174,14 +172,28 @@ class MessagesFragment : Fragment() {
         ItemTouchHelper(swipeHandler).attachToRecyclerView(binding.rvMessages)
     }
 
+    // ✅ ИСПРАВЛЕННАЯ ЛОГИКА ОТОБРАЖЕНИЯ СОСТОЯНИЙ ЗАГРУЗКИ
     private fun observeUiState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 messagesViewModel.uiState.collectLatest { state ->
                     when (state) {
-                        is MessagesUiState.Loading -> binding.swipeRefresh.isRefreshing = false
-                        is MessagesUiState.Success -> binding.swipeRefresh.isRefreshing = state.isRefreshing
+                        is MessagesUiState.Loading -> {
+                            // Первичная загрузка: показываем центральный спиннер, скрываем список
+                            binding.progressBar.visibility = View.VISIBLE
+                            binding.rvMessages.visibility = View.GONE
+                            binding.layoutEmptyState.visibility = View.GONE
+                        }
+                        is MessagesUiState.Success -> {
+                            // Данные получены: скрываем спиннер, показываем список
+                            binding.progressBar.visibility = View.GONE
+                            binding.rvMessages.visibility = View.VISIBLE
+
+                            // Свайп управляется отдельным флагом из ViewModel
+                            binding.swipeRefresh.isRefreshing = state.isRefreshing
+                        }
                         is MessagesUiState.Error -> {
+                            binding.progressBar.visibility = View.GONE
                             binding.swipeRefresh.isRefreshing = false
                             Toast.makeText(requireContext(), state.message, Toast.LENGTH_LONG).show()
                         }
@@ -205,7 +217,6 @@ class MessagesFragment : Fragment() {
         }
     }
 
-    // ✅ Подписка на одноразовые сообщения
     private fun observeMessages() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
