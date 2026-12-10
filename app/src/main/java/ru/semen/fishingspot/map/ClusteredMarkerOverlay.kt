@@ -22,7 +22,10 @@ class ClusteredMarkerOverlay(
     private val onClusterClick: (List<FishingSpot>) -> Unit
 ) : Overlay() {
 
-    private val clusterRadiusPx = 40f
+    private val density = context.resources.displayMetrics.density
+
+    // ✅ Отступы в dp — одинаково ощущаются на любом экране
+    private val clusterRadiusPx = 40f * density
 
     private val clusterTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -44,7 +47,6 @@ class ClusteredMarkerOverlay(
         style = Paint.Style.FILL
     }
 
-    // ✅ Кэш кластеров для мгновенной обработки кликов
     private var currentClusters: List<Cluster> = emptyList()
 
     data class Cluster(
@@ -55,7 +57,6 @@ class ClusteredMarkerOverlay(
     override fun draw(canvas: Canvas, mapView: MapView, shadow: Boolean) {
         if (shadow) return
 
-        // ✅ Обновляем кэш ТОЛЬКО при отрисовке
         currentClusters = buildClusters(mapView)
 
         currentClusters.forEach { cluster ->
@@ -129,18 +130,35 @@ class ClusteredMarkerOverlay(
         val tapX = e?.x ?: return false
         val tapY = e?.y ?: return false
 
-        // ✅ Просто читаем кэш, никаких пересчётов — клик сработает мгновенно!
         currentClusters.forEach { cluster ->
-            val dx = abs(tapX - cluster.center.x)
-            val dy = abs(tapY - cluster.center.y)
+            val cx = cluster.center.x.toFloat()
+            val cy = cluster.center.y.toFloat()
 
-            if (dx < 50 && dy < 60) {
-                if (cluster.spots.size == 1) {
+            if (cluster.spots.size == 1) {
+                // ✅ Зона клика = вся иконка + подпись + запас по краям
+                val iconW = singleIcon?.intrinsicWidth ?: 100
+                val iconH = singleIcon?.intrinsicHeight ?: 100
+                val padX = 24f * density
+                val padTop = 24f * density
+                val padBottom = 40f * density   // подпись имени под точкой
+
+                val halfW = maxOf(iconW / 2f, 48f) + padX
+                val top = cy - iconH - padTop
+                val bottom = cy + padBottom
+
+                if (tapX >= cx - halfW && tapX <= cx + halfW &&
+                    tapY >= top && tapY <= bottom
+                ) {
                     onSingleClick(cluster.spots.first())
-                } else {
-                    onClusterClick(cluster.spots)
+                    return true
                 }
-                return true
+            } else {
+                // ✅ Кластер: круг с запасом вокруг нарисованного круга
+                val radius = 30f + 20f * density
+                if (abs(tapX - cx) <= radius && abs(tapY - cy) <= radius) {
+                    onClusterClick(cluster.spots)
+                    return true
+                }
             }
         }
         return false

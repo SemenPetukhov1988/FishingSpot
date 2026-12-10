@@ -33,23 +33,45 @@
         android:textSize="14sp"
         android:visibility="visible" />
 
-    <!-- ✅ НОВАЯ КНОПКА ПРОФИЛЯ (Правый верхний угол) -->
-    <!-- ✅ НОВАЯ КНОПКА ПРОФИЛЯ (Интерактивная) -->
-    <!-- ✅ КНОПКА ПРОФИЛЯ (Простая и понятная) -->
-    <ImageView
-        android:id="@+id/ivProfileAvatar"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+    <!-- ✅ КНОПКА ПРОФИЛЯ: аватарка 1.5x + подпись, клик на весь контейнер -->
+    <LinearLayout
+        android:id="@+id/profileContainer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="16dp"
-        android:background="@drawable/bg_avatar_shape"
-        android:elevation="8dp"
-        android:scaleType="centerCrop"
-        android:clipToOutline="true"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="12dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:padding="4dp"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Открыть профиль" />
+        android:elevation="8dp"
+        android:background="?attr/selectableItemBackgroundBorderless">
+
+        <ImageView
+            android:id="@+id/ivProfileAvatar"
+            android:layout_width="66dp"
+            android:layout_height="66dp"
+            android:background="@drawable/bg_avatar_shape"
+            android:scaleType="centerCrop"
+            android:clipToOutline="true"
+            android:contentDescription="Открыть профиль" />
+
+        <TextView
+            android:id="@+id/tvProfileLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Профиль"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:shadowColor="#80000000"
+            android:shadowRadius="4"
+            android:shadowDx="0"
+            android:shadowDy="1" />
+    </LinearLayout>
 
     <!-- Кнопка добавления точки -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton

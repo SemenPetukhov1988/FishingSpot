@@ -107,21 +107,28 @@ class SpotDetailsFragment : Fragment() {
             Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
         }
 
-        // ✅ ЛОГИКА АВТООТКРЫТИЯ ШТОРКИ ПРИ ПЕРЕХОДЕ ИЗ УВЕДОМЛЕНИЯ
-        spotViewModel.currentSpotDetails.observe(viewLifecycleOwner) { spot ->
-            if (_binding == null || spot == null) return@observe
-            currentSpot = spot
-            render(spot)
+        // ✅ ГЛАВНАЯ ПРАВКА: наблюдаем за detailsState вместо currentSpotDetails.
+        // Пока Loading — рендер не вызывается вообще, старая точка мелькнуть не может.
+        spotViewModel.detailsState.observe(viewLifecycleOwner) { state ->
+            if (_binding == null) return@observe
+            when (state) {
+                is SpotViewModel.DetailsState.Loading -> showLoadingState()
+                is SpotViewModel.DetailsState.Content -> {
+                    currentSpot = state.spot
+                    binding.progressBar.visibility = View.GONE
+                    render(state.spot)
 
-            // Если есть ID для подсветки — открываем шторку автоматически
-            if (!highlightCommentId.isNullOrEmpty()) {
-                CommentsBottomSheetDialogFragment.newInstance(
-                    spotId = spot.documentId,
-                    highlightCommentId = highlightCommentId
-                ).show(childFragmentManager, "comments_auto_open")
+                    // Логика автооткрытия шторки при переходе из уведомления (без изменений)
+                    if (!highlightCommentId.isNullOrEmpty()) {
+                        CommentsBottomSheetDialogFragment.newInstance(
+                            spotId = state.spot.documentId,
+                            highlightCommentId = highlightCommentId
+                        ).show(childFragmentManager, "comments_auto_open")
 
-                // Сбрасываем флаг, чтобы не открывать повторно при повороте экрана
-                highlightCommentId = null
+                        // Сбрасываем флаг, чтобы не открывать повторно при повороте экрана
+                        highlightCommentId = null
+                    }
+                }
             }
         }
 
@@ -136,6 +143,17 @@ class SpotDetailsFragment : Fragment() {
         }
 
         spotViewModel.loadSpotDetails(documentId)
+    }
+
+    // ✅ НОВЫЙ МЕТОД: состояние загрузки — убираем всё, что могло бы мелькнуть
+    private fun showLoadingState() {
+        currentSpot = null
+        binding.ivSpotPhoto.visibility = View.GONE
+        binding.ivPhotoPlaceholder.visibility = View.GONE
+        binding.tvSpotName.text = ""
+        binding.tvPostText.visibility = View.GONE
+        binding.tvDescription.text = ""
+        binding.tvAuthorName.text = ""
     }
 
     private fun render(spot: FishingSpot) {
@@ -167,7 +185,6 @@ class SpotDetailsFragment : Fragment() {
             Glide.with(this)
                 .load(spot.photoUrl)
                 .fitCenter()
-                // ✅ Убрали .placeholder(), чтобы не было моргания
                 .error(R.drawable.add_a_photo_24dp_000000_fill0_wght400_grad0_opsz24__1_)
                 .into(binding.ivSpotPhoto)
         } else {
@@ -210,12 +227,11 @@ class SpotDetailsFragment : Fragment() {
         }
     }
 
-    // ✅ УМНАЯ ЛОГИКА КНОПКИ НАЗАД
+    // УМНАЯ ЛОГИКА КНОПКИ НАЗАД (без изменений)
     private fun setupClickListeners() {
         binding.btnBack.setOnClickListener {
             val navController = findNavController()
 
-            // ✅ ПРОВЕРЯЕМ ПРЕДЫДУЩИЙ ЭКРАН В СТЕКЕ, А НЕ ТЕКУЩИЙ
             val previousEntry = navController.previousBackStackEntry
             val previousDestinationId = previousEntry?.destination?.id
 
@@ -237,7 +253,6 @@ class SpotDetailsFragment : Fragment() {
                 navController.navigate(R.id.mainTabsFragment, bundle, navOptions)
             } else {
                 // Сценарий Б: Пришли с карты/ленты → просто возвращаемся назад
-                // Это сохранит состояние карты и не перезагрузит таб
                 navController.popBackStack()
             }
         }
@@ -263,7 +278,6 @@ class SpotDetailsFragment : Fragment() {
             val id = currentSpot?.documentId ?: return@setOnClickListener
             confirm("Удалить точку?", "Точка будет удалена с сервера навсегда.", "Удалить") {
                 spotViewModel.deleteSpot(id)
-                // При удалении всегда возвращаемся через popBackStack или navigate
                 findNavController().popBackStack()
             }
         }

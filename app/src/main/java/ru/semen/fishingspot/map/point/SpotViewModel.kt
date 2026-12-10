@@ -32,6 +32,12 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
 
     enum class MapMode { MY_SPOTS, PUBLIC_SPOTS }
 
+    // ✅ Состояние экрана деталей: пока Loading — старый контент не рисуется
+    sealed class DetailsState {
+        object Loading : DetailsState()
+        data class Content(val spot: FishingSpot) : DetailsState()
+    }
+
     var selectedTabId: Int = R.id.nav_my_places
 
     private val _mapMode = MutableLiveData(MapMode.MY_SPOTS)
@@ -48,6 +54,13 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         if (mode == MapMode.MY_SPOTS) _mySpots else _publicSpots
     }
 
+    private var requestedSpotId: String? = null
+
+    private val _detailsState = MutableLiveData<DetailsState>()
+    val detailsState: LiveData<DetailsState> = _detailsState
+
+    // ⚠️ Старая LiveData оставлена для совместимости с другими экранами.
+    // Когда все экраны перейдут на detailsState — удалить.
     private val _currentSpotDetails = MutableLiveData<FishingSpot?>()
     val currentSpotDetails: LiveData<FishingSpot?> = _currentSpotDetails
 
@@ -101,15 +114,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
 
             if (result.isSuccess) {
                 val spots = result.getOrNull() ?: emptyList()
-
-                // ✅ ДИАГНОСТИКА: Проверяем список ПЕРЕД отправкой в UI
-                val spotWithText = spots.find { it.postText.isNotEmpty() }
-                Log.d(TAG, "📊 Загружено точек: ${spots.size}")
-                Log.d(TAG, "📝 Точка с текстом найдена: ${spotWithText != null}")
-                if (spotWithText != null) {
-                    Log.d(TAG, "💬 Текст первой точки с постом: '${spotWithText.postText.take(30)}...'")
-                }
-
                 _mySpots.value = spots
                 _errorMessage.value = null
             } else {
@@ -135,30 +139,60 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ✅ ГЛАВНАЯ ПРАВКА: мгновенный сброс старых данных + защита от гонки
     fun loadSpotDetails(documentId: String) {
         viewModelScope.launch {
             if (documentId.isBlank()) {
                 _errorMessage.value = "Не передан ID точки"
                 return@launch
             }
-            if (!hasNetwork()) return@launch
+
+            requestedSpotId = documentId
+
+            // ✅ 1. МГНОВЕННЫЙ РЕНДЕР ИЗ КЭША (списков карты)
+            val cached = (_mySpots.value ?: emptyList()).find { it.documentId == documentId }
+                ?: (_publicSpots.value ?: emptyList()).find { it.documentId == documentId }
+
+            if (cached != null) {
+                // Первый кадр — сразу правильная точка, никакого спиннера
+                _detailsState.value = DetailsState.Content(cached)
+                _currentSpotDetails.value = cached
+                if (!hasNetwork()) return@launch   // оффлайн — кэш остаётся на экране
+            } else {
+                if (!hasNetwork()) return@launch
+                _detailsState.value = DetailsState.Loading
+            }
+
             _isLoading.value = true
             val result = server.getSpotByDocumentId(documentId)
             _isLoading.value = false
+
             if (result.isSuccess) {
-                val spot = result.getOrNull() ?: return@launch
-                _currentSpotDetails.value = spot
-                _errorMessage.value = null
+                val spot = result.getOrNull()
+                if (spot == null) {
+                    if (cached == null) {
+                        _errorMessage.value = "Точка не найдена на сервере"
+                        _detailsState.value = DetailsState.Loading
+                    }
+                    return@launch
+                }
+                // Защита от гонки: обновляем, только если пользователь всё ещё смотрит эту точку
+                if (requestedSpotId == documentId) {
+                    _detailsState.value = DetailsState.Content(spot)
+                    _currentSpotDetails.value = spot
+                }
                 upsertInLists(spot)
                 checkIfSpotSaved(spot.documentId)
-            } else {
+            } else if (cached == null) {
+                _detailsState.value = DetailsState.Loading
                 _errorMessage.value = "Точка не найдена на сервере"
             }
+            // Если кэш был показан, а сервер моргнул — тихо оставляем кэш на экране
         }
     }
 
+
     private fun upsertInLists(spot: FishingSpot) {
-        Log.d("SPOT_SERVER", "📊 upsertInLists: ${spot.documentId} | postText='${spot.postText}'")
         val my = (_mySpots.value ?: emptyList()).filter { it.documentId != spot.documentId }
         _mySpots.value = listOf(spot) + my
 
@@ -167,7 +201,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun removeFromLists(documentId: String) {
-        Log.d("SPOT_SERVER", "📊 removeFromLists: $documentId")
         _mySpots.value = (_mySpots.value ?: emptyList()).filter { it.documentId != documentId }
         _publicSpots.value = (_publicSpots.value ?: emptyList()).filter { it.documentId != documentId }
     }
@@ -206,7 +239,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
             val result = server.createSpot(spot)
             if (result.isSuccess) {
                 val created = result.getOrNull() ?: return@launch
-                Log.d(TAG, "✅ Создана точка с текстом: '${created.postText.take(20)}...'")
                 upsertInLists(created)
                 _errorMessage.value = null
             } else {
@@ -220,9 +252,13 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
             if (!hasNetwork()) return@launch
             val result = server.updateSpotVisibility(documentId, newVisibility)
             if (result.isSuccess) {
-                val current = _currentSpotDetails.value
-                if (current != null && current.documentId == documentId) {
-                    val updated = current.copy(visibility = newVisibility, isPublicOnMap = newVisibility == "public")
+                val currentState = _detailsState.value
+                if (currentState is DetailsState.Content && currentState.spot.documentId == documentId) {
+                    val updated = currentState.spot.copy(
+                        visibility = newVisibility,
+                        isPublicOnMap = newVisibility == "public"
+                    )
+                    _detailsState.value = DetailsState.Content(updated)
                     _currentSpotDetails.value = updated
                     upsertInLists(updated)
                 } else {
@@ -237,7 +273,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSpot(documentId: String) {
         viewModelScope.launch {
-            Log.d("SPOT_SERVER", "🗑️ Удаление $documentId")
             if (!hasNetwork()) return@launch
 
             val spot = currentSpots.value?.find { it.documentId == documentId }
