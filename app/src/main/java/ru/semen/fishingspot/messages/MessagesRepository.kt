@@ -46,7 +46,7 @@ class MessagesRepository(private val context: Context) {
     suspend fun getFeedItems(userId: String): Result<List<FeedItem>> = withContext(Dispatchers.IO) {
         Log.d(TAG, "▶️ [getFeedItems] START. userId='$userId'")
         try {
-            // 1. Загружаем мои якоря (без изменений)
+            // 1. Загружаем мои якоря
             val anchorsResp = AppwriteManager.databases.listDocuments(
                 DB_ID, ANCHORS_COL_ID,
                 listOf(Query.equal("userId", userId), Query.orderDesc("createdAt"), Query.limit(100))
@@ -55,7 +55,7 @@ class MessagesRepository(private val context: Context) {
             val myAnchorIds = myAnchors.map { it.id }
             Log.d(TAG, "📥 Моих якорей: ${myAnchors.size}")
 
-            // 2. Загружаем все входящие уведомления (теперь включая комментарии)
+            // 2. Загружаем все входящие уведомления
             val messagesResp = AppwriteManager.databases.listDocuments(
                 DB_ID, MESSAGES_COL_ID,
                 listOf(Query.equal("recipientId", userId), Query.orderDesc("createdAt"), Query.limit(100))
@@ -73,13 +73,12 @@ class MessagesRepository(private val context: Context) {
                     isRead = d["isRead"] as? Boolean ?: false,
                     createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L,
                     relatedSpotId = d["relatedSpotId"] as? String,
-                    // ✅ ЧИТАЕМ НОВОЕ ПОЛЕ ДЛЯ ПОДСВЕТКИ КОММЕНТАРИЯ
                     highlightCommentId = d["highlightCommentId"] as? String
                 )
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")
 
-            // 3. Загружаем ответы на МОИ якоря (без изменений)
+            // 3. Загружаем ответы на МОИ якоря
             val repliesByAnchor = mutableMapOf<String, List<AnchorReply>>()
             if (myAnchorIds.isNotEmpty()) {
                 val repliesResp = AppwriteManager.databases.listDocuments(
@@ -95,7 +94,9 @@ class MessagesRepository(private val context: Context) {
                     repliesByAnchor[aid] = docs.map { rDoc ->
                         val rd = rDoc.data
                         AnchorReply(
-                            id = rDoc.id, anchorId = rd["anchorId"] as? String ?: "",
+                            id = rDoc.id,
+                            anchorId = rd["anchorId"] as? String ?: "",
+                            anchorOwnerId = rd["anchorOwnerId"] as? String ?: "",
                             senderId = rd["senderId"] as? String ?: "",
                             senderName = rd["senderName"] as? String ?: "",
                             senderAvatarUrl = rd["senderAvatarUrl"] as? String ?: "",
@@ -103,7 +104,8 @@ class MessagesRepository(private val context: Context) {
                             replyText = rd["replyText"] as? String ?: "",
                             recSpotLat = (rd["recSpotLat"] as? Number)?.toDouble() ?: 0.0,
                             recSpotLon = (rd["recSpotLon"] as? Number)?.toDouble() ?: 0.0,
-                            createdAt = (rd["createdAt"] as? Number)?.toLong() ?: 0L
+                            createdAt = (rd["createdAt"] as? Number)?.toLong() ?: 0L,
+                            isRead = rd["isRead"] as? Boolean ?: false
                         )
                     }
                 }
@@ -132,7 +134,6 @@ class MessagesRepository(private val context: Context) {
             // 5. Формируем итоговую ленту
             val feedItems = mutableListOf<FeedItem>()
 
-            // Добавляем мои якоря с ответами
             for (anchor in myAnchors) {
                 val replies = repliesByAnchor[anchor.id] ?: emptyList()
                 if (anchor.type == AnchorType.GOING_FISHING) {
@@ -142,10 +143,8 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
-            // ✅ ОБРАБОТКА УВЕДОМЛЕНИЙ (добавлена поддержка комментариев)
             for (msg in userMessages) {
                 when (msg.type) {
-                    // Уведомления об якорях друзей (логика без изменений)
                     MessageTypeV2.ANCHOR_ON_FISHING,
                     MessageTypeV2.ANCHOR_GOING_FISHING,
                     MessageTypeV2.SPOT_REQUEST -> {
@@ -156,19 +155,15 @@ class MessagesRepository(private val context: Context) {
                             feedItems.add(SimpleMessageItem(message = msg))
                         }
                     }
-
-                    // ✅ НОВЫЕ ТИПЫ: Просто добавляем как простые сообщения
                     MessageTypeV2.COMMENT_ON_SPOT,
                     MessageTypeV2.REPLY_TO_COMMENT -> {
                         feedItems.add(SimpleMessageItem(message = msg))
                     }
-
-                    // Остальные типы (друзья, система)
                     else -> feedItems.add(SimpleMessageItem(message = msg))
                 }
             }
 
-            // 6. Предзагрузка аватарок (без изменений)
+            // 6. Предзагрузка аватарок
             try {
                 val senderIds = feedItems.mapNotNull {
                     when (it) {
@@ -187,10 +182,58 @@ class MessagesRepository(private val context: Context) {
                 Log.w(TAG, "⚠️ Не удалось предзагрузить аватарки: ${e.message}")
             }
 
-            Result.success(feedItems.sortedByDescending { it.timestamp })
+            // ✅ СОРТИРОВКА
+            val sortedItems = feedItems.sortedWith(
+                compareByDescending<FeedItem> { item ->
+                    when (item) {
+                        is AnchorGroupItem -> item.timestamp
+                        is GoingFishingAnchorItem -> item.timestamp
+                        else -> item.timestamp
+                    }
+                }
+            )
+
+            Result.success(sortedItems)
 
         } catch (e: Exception) {
             logError("getFeedItems", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markAsRead(messageId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            AppwriteManager.databases.updateDocument(
+                databaseId = DB_ID,
+                collectionId = MESSAGES_COL_ID,
+                documentId = messageId,
+                data = mapOf("isRead" to true)
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logError("markAsRead", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markRepliesAsRead(anchorId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val replies = AppwriteManager.databases.listDocuments(
+                DB_ID, REPLIES_COL_ID,
+                listOf(Query.equal("anchorId", anchorId), Query.equal("isRead", false))
+            )
+
+            for (reply in replies.documents) {
+                AppwriteManager.databases.updateDocument(
+                    databaseId = DB_ID,
+                    collectionId = REPLIES_COL_ID,
+                    documentId = reply.id,
+                    data = mapOf("isRead" to true)
+                )
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logError("markRepliesAsRead", e)
             Result.failure(e)
         }
     }
@@ -215,7 +258,6 @@ class MessagesRepository(private val context: Context) {
                     DB_ID, REPLIES_COL_ID,
                     listOf(Query.equal("anchorId", anchorId), Query.limit(500))
                 )
-                Log.d(TAG, "🗑️ [deleteAnchor] Найдено ответов: ${replies.documents.size}")
                 for (reply in replies.documents) {
                     AppwriteManager.databases.deleteDocument(DB_ID, REPLIES_COL_ID, reply.id)
                 }
@@ -228,7 +270,6 @@ class MessagesRepository(private val context: Context) {
                     DB_ID, MESSAGES_COL_ID,
                     listOf(Query.equal("anchorId", anchorId), Query.limit(500))
                 )
-                Log.d(TAG, "🗑️ [deleteAnchor] Найдено уведомлений: ${messages.documents.size}")
                 for (msg in messages.documents) {
                     AppwriteManager.databases.deleteDocument(DB_ID, MESSAGES_COL_ID, msg.id)
                 }
@@ -290,8 +331,6 @@ class MessagesRepository(private val context: Context) {
                 emptyList()
             }
 
-            Log.d(TAG, "👥 Получателей: ${recipients.size} -> $recipients")
-
             val msgType = when (type) {
                 AnchorType.ON_FISHING -> MessageTypeV2.ANCHOR_ON_FISHING
                 AnchorType.GOING_FISHING -> MessageTypeV2.ANCHOR_GOING_FISHING
@@ -325,21 +364,31 @@ class MessagesRepository(private val context: Context) {
         }
     }
 
+    // ✅ ДОБАВЛЕНЫ ЛОГИ ДЛЯ ОТСЛЕЖИВАНИЯ ANCHOROWNERID
     suspend fun sendReply(
         userId: String,
         userName: String,
         userAvatar: String,
         anchorId: String,
+        anchorOwnerId: String,
         replyType: ReplyType,
         replyText: String,
         recSpotLat: Double = 0.0,
         recSpotLon: Double = 0.0
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            // ✅ ЛОГ 1: Проверяем, что приходит из ViewModel
+            Log.d("REPLY_DEBUG", "📥 [sendReply] Получен anchorOwnerId: '$anchorOwnerId' для якоря: '$anchorId'")
+
+            if (anchorOwnerId.isEmpty()) {
+                Log.e("REPLY_DEBUG", "❌ ВНИМАНИЕ: anchorOwnerId ПУСТОЙ! Значит, он не дошел из UI.")
+            }
+
             AppwriteManager.databases.createDocument(
                 DB_ID, REPLIES_COL_ID, io.appwrite.ID.unique(),
                 mapOf(
                     "anchorId" to anchorId,
+                    "anchorOwnerId" to anchorOwnerId,
                     "senderId" to userId,
                     "senderName" to userName,
                     "senderAvatarUrl" to userAvatar,
@@ -347,11 +396,11 @@ class MessagesRepository(private val context: Context) {
                     "replyText" to replyText,
                     "recSpotLat" to recSpotLat,
                     "recSpotLon" to recSpotLon,
-                    "createdAt" to System.currentTimeMillis()
+                    "createdAt" to System.currentTimeMillis(),
+                    "isRead" to false
                 )
             )
-            Log.d(TAG, "✅ Ответ создан (без уведомления автору)")
-
+            Log.d(TAG, "✅ Ответ создан (автор якоря: $anchorOwnerId)")
             Result.success(Unit)
         } catch (e: Exception) {
             logError("sendReply", e)

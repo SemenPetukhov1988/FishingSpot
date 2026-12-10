@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -33,13 +32,15 @@ import java.util.concurrent.TimeUnit
 class MessagesAdapter(
     private val onSenderClick: ((FeedItem) -> Unit)? = null,
     private val onShowMapClick: ((FeedItem) -> Unit)? = null,
-    private val onWishGoodFishingClick: ((String) -> Unit)? = null,
+    private val onWishGoodFishingClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
     private val onAcceptFriendClick: ((senderId: String, messageId: String) -> Unit)? = null,
     private val onDeleteMessageClick: ((messageId: String) -> Unit)? = null,
     private val onShowDetailsClick: ((lat: Double, lon: Double, dateMillis: Long?) -> Unit)? = null,
     private val onReplyToGoingFishingClick: ((lat: Double, lon: Double, anchorId: String, senderId: String) -> Unit)? = null,
-    private val onRecommendSpotClick: ((anchorId: String) -> Unit)? = null,
-    private val onShowRecommendationMapClick: ((lat: Double, lon: Double, senderName: String) -> Unit)? = null
+    // ✅ ИЗМЕНЕНО: Теперь принимает anchorId и anchorOwnerId
+    private val onRecommendSpotClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
+    private val onShowRecommendationMapClick: ((lat: Double, lon: Double, senderName: String) -> Unit)? = null,
+    private val onMarkAsRead: ((FeedItem) -> Unit)? = null
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -94,6 +95,10 @@ class MessagesAdapter(
         }
     }
 
+    private fun fadeOutView(view: View) {
+        view.animate().alpha(0f).setDuration(300).withEndAction { view.visibility = View.GONE }.start()
+    }
+
     // 1. Simple message
     inner class SimpleMsgViewHolder(private val binding: ItemMessageBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SimpleMessageItem) {
@@ -112,8 +117,19 @@ class MessagesAdapter(
             }
 
             binding.tvMessageTime.text = getTimeAgo(msg.createdAt)
-            binding.viewUnreadIndicator.visibility = if (msg.isRead) View.GONE else View.VISIBLE
-            binding.root.setOnClickListener { onSenderClick?.invoke(item) }
+
+            binding.viewUnreadIndicator.apply {
+                alpha = 1f
+                visibility = if (msg.isRead) View.GONE else View.VISIBLE
+            }
+
+            binding.root.setOnClickListener {
+                if (!msg.isRead) {
+                    fadeOutView(binding.viewUnreadIndicator)
+                    onMarkAsRead?.invoke(item)
+                }
+                onSenderClick?.invoke(item)
+            }
         }
     }
 
@@ -124,12 +140,14 @@ class MessagesAdapter(
             binding.ivFriendReqAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
             binding.tvFriendReqAuthorName.text = msg.senderName.ifEmpty { "Рыбак" }
             binding.tvFriendReqTime.text = getTimeAgo(msg.createdAt)
-            binding.btnAcceptFriend.setOnClickListener { onAcceptFriendClick?.invoke(msg.senderId, msg.id) }
+            binding.btnAcceptFriend.setOnClickListener {
+                onAcceptFriendClick?.invoke(msg.senderId, msg.id)
+            }
             binding.btnDeclineFriend.setOnClickListener { onDeleteMessageClick?.invoke(msg.id) }
         }
     }
 
-    // 3. Мой якорь
+    // 3. Мой якорь (ON_FISHING, REQUEST_SPOT)
     inner class AnchorGroupViewHolder(private val binding: ItemAnchorSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorGroupItem) {
             val anchor = item.anchor
@@ -157,7 +175,9 @@ class MessagesAdapter(
                 binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
             }
 
-            binding.root.setOnClickListener { onSenderClick?.invoke(item) }
+            binding.root.setOnClickListener {
+                onSenderClick?.invoke(item)
+            }
         }
     }
 
@@ -183,11 +203,13 @@ class MessagesAdapter(
                 onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
             }
 
-            binding.root.setOnClickListener { onSenderClick?.invoke(item) }
+            binding.root.setOnClickListener {
+                onSenderClick?.invoke(item)
+            }
         }
     }
 
-    // 5. Чужой якорь
+    // 5. Чужой якорь (уведомление другу)
     inner class IncomingSignalViewHolder(private val binding: ItemOnFishingSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorNotificationItem) {
             val msg = item.message
@@ -198,14 +220,25 @@ class MessagesAdapter(
 
             binding.ivSenderAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
+            binding.viewUnreadIndicator.apply {
+                alpha = 1f
+                visibility = if (msg.isRead) View.GONE else View.VISIBLE
+            }
+
             when (anchor.type) {
                 AnchorType.ON_FISHING -> {
                     binding.tvSenderName.text = "${msg.senderName} сейчас на рыбалке! 🎣"
                     binding.btnShowOnMap.visibility = View.VISIBLE
-                    binding.btnShowOnMap.setOnClickListener { onShowMapClick?.invoke(item) }
+                    binding.btnShowOnMap.setOnClickListener {
+                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                        onShowMapClick?.invoke(item)
+                    }
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
                     binding.btnWishGoodFishing.text = "Хорошей рыбалки!"
-                    binding.btnWishGoodFishing.setOnClickListener { onWishGoodFishingClick?.invoke(msg.anchorId) }
+                    binding.btnWishGoodFishing.setOnClickListener {
+                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                        onWishGoodFishingClick?.invoke(msg.anchorId, anchor.userId)
+                    }
                 }
                 AnchorType.GOING_FISHING -> {
                     binding.tvSenderName.text = "${msg.senderName} спрашивает: стоит ли туда ехать на рыбалку? 🎣"
@@ -213,6 +246,7 @@ class MessagesAdapter(
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
                     binding.btnWishGoodFishing.text = "Посмотреть на карте и ответить"
                     binding.btnWishGoodFishing.setOnClickListener {
+                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
                         onReplyToGoingFishingClick?.invoke(anchor.lat, anchor.lon, msg.anchorId, msg.senderId)
                     }
                 }
@@ -221,11 +255,21 @@ class MessagesAdapter(
                     binding.btnShowOnMap.visibility = View.GONE
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
                     binding.btnWishGoodFishing.text = "Отправить рекомендацию"
-                    binding.btnWishGoodFishing.setOnClickListener { onRecommendSpotClick?.invoke(msg.anchorId) }
+                    binding.btnWishGoodFishing.setOnClickListener {
+                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                        // ✅ ИЗМЕНЕНО: Передаем anchor.userId (автор якоря)
+                        onRecommendSpotClick?.invoke(msg.anchorId, anchor.userId)
+                    }
                 }
             }
 
-            binding.root.setOnClickListener { onSenderClick?.invoke(item) }
+            binding.root.setOnClickListener {
+                if (!msg.isRead) {
+                    fadeOutView(binding.viewUnreadIndicator)
+                    onMarkAsRead?.invoke(item)
+                }
+                onSenderClick?.invoke(item)
+            }
         }
     }
 
@@ -238,31 +282,36 @@ class MessagesAdapter(
             binding.tvSenderName.text = "${notif.senderName} ответил на твой якорь 💬"
             binding.tvMessageAction.text = "Посмотреть ответ"
             binding.tvMessageTime.text = getTimeAgo(notif.createdAt)
-            binding.viewUnreadIndicator.visibility = if (notif.isRead) View.GONE else View.VISIBLE
-            binding.root.setOnClickListener { onSenderClick?.invoke(item) }
+
+            binding.viewUnreadIndicator.apply {
+                alpha = 1f
+                visibility = if (notif.isRead) View.GONE else View.VISIBLE
+            }
+
+            binding.root.setOnClickListener {
+                if (!notif.isRead) {
+                    fadeOutView(binding.viewUnreadIndicator)
+                    onMarkAsRead?.invoke(item)
+                }
+                onSenderClick?.invoke(item)
+            }
         }
     }
 
-    // ✅ 7. НОВЫЙ VIEWHOLDER ДЛЯ УВЕДОМЛЕНИЙ О КОММЕНТАРИЯХ С ИСПРАВЛЕННОЙ ПОДСВЕТКОЙ
+    // 7. Уведомления о комментариях
     inner class CommentNotifViewHolder(private val binding: ItemCommentNotificationBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SimpleMessageItem) {
             val msg = item.message
-
-            // 1. Загружаем аватарку автора комментария
             binding.ivCommentAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
-            // 2. Формируем единый заголовок: "Имя + Действие"
             val actionText = when (msg.type) {
                 MessageTypeV2.COMMENT_ON_SPOT -> "прокомментировал(а) вашу точку"
                 MessageTypeV2.REPLY_TO_COMMENT -> "ответил(а) на ваш комментарий"
                 else -> ""
             }
             binding.tvCommentHeader.text = "${msg.senderName.ifEmpty { "Рыбак" }} $actionText"
-
-            // 3. Время
             binding.tvCommentTime.text = getTimeAgo(msg.createdAt)
 
-            // 4. Превью текста комментария
             if (!msg.contentText.isNullOrEmpty()) {
                 binding.tvCommentPreview.text = "«${msg.contentText}»"
                 binding.tvCommentPreview.visibility = View.VISIBLE
@@ -270,96 +319,76 @@ class MessagesAdapter(
                 binding.tvCommentPreview.visibility = View.GONE
             }
 
-            // 5. ✅ РЕАЛЬНАЯ ЛОГИКА КЛИКА И ПЕРЕХОДА
-            binding.root.setOnClickListener {
-                val spotId = msg.relatedSpotId
+            binding.viewUnreadIndicator.apply {
+                alpha = 1f
+                visibility = if (msg.isRead) View.GONE else View.VISIBLE
+            }
 
+            binding.root.setOnClickListener {
+                if (!msg.isRead) {
+                    fadeOutView(binding.viewUnreadIndicator)
+                    onMarkAsRead?.invoke(item)
+                }
+
+                val spotId = msg.relatedSpotId
                 if (!spotId.isNullOrBlank()) {
                     try {
                         val navController = findNavController(binding.root)
-
-                        // ✅ ИСПОЛЬЗУЕМ НОВОЕ ПОЛЕ highlightCommentId ВМЕСТО anchorId
                         val highlightCommentId = msg.highlightCommentId
-
                         val bundle = Bundle().apply {
                             putString("document_id", spotId)
                             putInt("source_tab", R.id.mainTabsFragment)
-                            highlightCommentId?.let {
-                                putString("highlight_comment_id", it)
-                            }
+                            highlightCommentId?.let { putString("highlight_comment_id", it) }
                         }
-
-                        navController.navigate(
-                            R.id.spotDetailsFragment,
-                            bundle,
-                            NavOptions.Builder()
-                                .setPopUpTo(R.id.mainTabsFragment, inclusive = false)
-                                .build()
-                        )
-
-                        Log.d("COMMENT_NOTIF", "✅ Переход к точке $spotId (подсветка: $highlightCommentId)")
+                        navController.navigate(R.id.spotDetailsFragment, bundle, NavOptions.Builder().setPopUpTo(R.id.mainTabsFragment, inclusive = false).build())
                     } catch (e: Exception) {
-                        Log.e("COMMENT_NOTIF", "❌ Ошибка навигации: ${e.message}", e)
                         Toast.makeText(binding.root.context, "Не удалось открыть точку", Toast.LENGTH_SHORT).show()
                     }
-                } else {
-                    Log.w("COMMENT_NOTIF", "⚠️ relatedSpotId пустой для уведомления ${msg.id}")
                 }
             }
         }
     }
 
-    // ============================================================================================
     // Helpers
-    // ============================================================================================
-
     private fun createReplyView(reply: AnchorReply, parent: ViewGroup): View {
         return if (reply.type == ReplyType.SPOT_REC) {
             LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_spot_recommendation_reply, parent, false).apply {
-
-                    findViewById<ImageView>(R.id.ivRecAvatar)
-                        .loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
-
+                    findViewById<ImageView>(R.id.ivRecAvatar).loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
                     val recTextView = findViewById<TextView>(R.id.tvRecText)
                     val fullText = "${reply.senderName}: ${reply.replyText}"
                     val spannable = SpannableString(fullText)
-                    spannable.setSpan(
-                        ForegroundColorSpan(Color.parseColor("#0288D1")),
-                        0,
-                        reply.senderName.length,
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
+                    spannable.setSpan(ForegroundColorSpan(Color.parseColor("#0288D1")), 0, reply.senderName.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     recTextView.text = spannable
-
                     findViewById<TextView>(R.id.btnShowRecMap).setOnClickListener {
                         onShowRecommendationMapClick?.invoke(reply.recSpotLat, reply.recSpotLon, reply.senderName)
                     }
+
+                    val unreadDot = findViewById<View>(R.id.viewReplyUnreadIndicator)
+                    unreadDot?.visibility = if (reply.isRead) View.GONE else View.VISIBLE
                 }
         } else {
             LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_reply_signal, parent, false).apply {
                     val tvText = findViewById<TextView>(R.id.tvReplyText)
                     val tvTime = findViewById<TextView>(R.id.tvReplyTime)
-
-                    findViewById<ImageView>(R.id.ivReplyAvatar)
-                        .loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
-
+                    findViewById<ImageView>(R.id.ivReplyAvatar).loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
                     tvText.text = when (reply.type) {
                         ReplyType.WISH -> "${reply.senderName} пожелал хорошей рыбалки! 🎣"
                         ReplyType.ADVICE -> "${reply.senderName}: \"${reply.replyText}\""
                         else -> "${reply.senderName}: ${reply.replyText}"
                     }
                     tvTime.text = getTimeAgo(reply.createdAt)
+
+                    val unreadDot = findViewById<View>(R.id.viewReplyUnreadIndicator)
+                    unreadDot?.visibility = if (reply.isRead) View.GONE else View.VISIBLE
                 }
         }
     }
 
     class FeedItemDiffCallback : DiffUtil.ItemCallback<FeedItem>() {
-        override fun areItemsTheSame(oldItem: FeedItem, newItem: FeedItem): Boolean =
-            getItemId(oldItem) == getItemId(newItem)
-        override fun areContentsTheSame(oldItem: FeedItem, newItem: FeedItem): Boolean =
-            oldItem == newItem
+        override fun areItemsTheSame(oldItem: FeedItem, newItem: FeedItem): Boolean = getItemId(oldItem) == getItemId(newItem)
+        override fun areContentsTheSame(oldItem: FeedItem, newItem: FeedItem): Boolean = oldItem == newItem
         private fun getItemId(item: FeedItem): String? = when (item) {
             is SimpleMessageItem -> item.message.id
             is AnchorGroupItem -> item.anchor.id

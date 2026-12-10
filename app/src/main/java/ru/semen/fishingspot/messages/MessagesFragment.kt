@@ -1,12 +1,16 @@
 package ru.semen.fishingspot.messages
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -16,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.FragmentMessagesBinding
 import ru.semen.fishingspot.messages.adapter.MessagesAdapter
 import ru.semen.fishingspot.messages.data.AnchorGroupItem
@@ -28,13 +33,24 @@ import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
 import ru.semen.fishingspot.messages.notifikation.SpotRecommendationMapDialog
 import ru.semen.fishingspot.messages.notifikation.gofishing.ViewSpotMapDialog
 
-
 class MessagesFragment : Fragment() {
 
     private var _binding: FragmentMessagesBinding? = null
     private val binding get() = _binding!!
-    private val messagesViewModel: MessagesViewModel by viewModels()
+    private val messagesViewModel: MessagesViewModel by activityViewModels()
     private lateinit var adapter: MessagesAdapter
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingAnchorId: String? = null
+    private val markReadRunnable = Runnable {
+        pendingAnchorId?.let { anchorId ->
+            messagesViewModel.markAnchorRepliesAsRead(anchorId)
+            pendingAnchorId = null
+        }
+    }
+
+    private var tabIncomingBadge: TextView? = null
+    private var tabOutgoingBadge: TextView? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -51,9 +67,11 @@ class MessagesFragment : Fragment() {
         setupTabs()
         setupAdapter()
         setupSwipeToDelete()
-        observeUiState() // ✅ Управляет и ProgressBar, и SwipeRefresh
+        setupScrollListener()
+        observeUiState()
         observeFeed()
         observeMessages()
+        observeUnreadCounts()
 
         binding.fabAddMessage.setOnClickListener {
             SignalTypeBottomSheet().show(childFragmentManager, "signal_type_sheet")
@@ -70,8 +88,20 @@ class MessagesFragment : Fragment() {
     }
 
     private fun setupTabs() {
-        binding.tabLayout.addTab(binding.tabLayout.newTab().setText("Входящие"))
-        binding.tabLayout.addTab(binding.tabLayout.newTab().setText("Исходящие"))
+        val tabIncoming = binding.tabLayout.newTab().setCustomView(R.layout.custom_tab_with_badge)
+        val tabOutgoing = binding.tabLayout.newTab().setCustomView(R.layout.custom_tab_with_badge)
+
+        binding.tabLayout.addTab(tabIncoming)
+        binding.tabLayout.addTab(tabOutgoing)
+
+        tabIncoming.customView?.let { view ->
+            view.findViewById<TextView>(R.id.tvTabTitle).text = "Входящие"
+            tabIncomingBadge = view.findViewById(R.id.tvTabBadge)
+        }
+        tabOutgoing.customView?.let { view ->
+            view.findViewById<TextView>(R.id.tvTabTitle).text = "Исходящие"
+            tabOutgoingBadge = view.findViewById(R.id.tvTabBadge)
+        }
 
         val currentTab = messagesViewModel.currentTab.value
         val tabIndex = if (currentTab == TabType.INCOMING) 0 else 1
@@ -83,12 +113,10 @@ class MessagesFragment : Fragment() {
                     0 -> messagesViewModel.switchTab(TabType.INCOMING)
                     1 -> messagesViewModel.switchTab(TabType.OUTGOING)
                 }
-                binding.rvMessages.smoothScrollToPosition(0)
+                binding.rvMessages.scrollToPosition(0)
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
-            override fun onTabReselected(tab: TabLayout.Tab?) {
-                binding.rvMessages.smoothScrollToPosition(0)
-            }
+            override fun onTabReselected(tab: TabLayout.Tab?) {}
         })
     }
 
@@ -125,8 +153,8 @@ class MessagesFragment : Fragment() {
                     else -> {}
                 }
             },
-            onWishGoodFishingClick = { anchorId ->
-                messagesViewModel.sendWish(anchorId)
+            onWishGoodFishingClick = { anchorId, anchorOwnerId ->
+                messagesViewModel.sendWish(anchorId, anchorOwnerId)
             },
             onAcceptFriendClick = { senderId, messageId ->
                 messagesViewModel.acceptFriendRequest(senderId, messageId)
@@ -139,21 +167,68 @@ class MessagesFragment : Fragment() {
                     .show(childFragmentManager, "view_spot_map")
             },
             onReplyToGoingFishingClick = { lat, lon, anchorId, senderId ->
-                ReplyToPlanDialog.newInstance(anchorId, lat, lon)
+                ReplyToPlanDialog.newInstance(anchorId, senderId, lat, lon)
                     .show(childFragmentManager, "reply_to_plan")
             },
-            onRecommendSpotClick = { anchorId ->
-                RecommendSpotMapDialog.newInstance(anchorId)
+            onRecommendSpotClick = { anchorId, anchorOwnerId ->
+                RecommendSpotMapDialog.newInstance(anchorId, anchorOwnerId)
                     .show(childFragmentManager, "recommend_spot_map")
             },
             onShowRecommendationMapClick = { lat, lon, senderName ->
                 SpotRecommendationMapDialog.newInstance(lat, lon, senderName)
                     .show(childFragmentManager, "spot_recommendation_map")
+            },
+            onMarkAsRead = { item ->
+                when (item) {
+                    is SimpleMessageItem -> messagesViewModel.markMessageAsRead(item.message.id)
+                    is AnchorNotificationItem -> messagesViewModel.markMessageAsRead(item.message.id)
+                    is AnchorReplyNotificationItem -> messagesViewModel.markMessageAsRead(item.notification.id)
+                    else -> {}
+                }
             }
         )
 
         binding.rvMessages.layoutManager = LinearLayoutManager(requireContext())
         binding.rvMessages.adapter = adapter
+    }
+
+    private fun setupScrollListener() {
+        binding.rvMessages.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                super.onScrolled(recyclerView, dx, dy)
+                checkVisibleAnchorsForRead()
+            }
+        })
+    }
+
+    // ✅ ВЫНЕСЕННАЯ ЛОГИКА: Проверка видимых якорей и запуск таймера
+    private fun checkVisibleAnchorsForRead() {
+        val layoutManager = binding.rvMessages.layoutManager as? LinearLayoutManager ?: return
+        val firstVisible = layoutManager.findFirstVisibleItemPosition()
+        val lastVisible = layoutManager.findLastVisibleItemPosition()
+
+        var visibleUnreadAnchorId: String? = null
+        for (i in firstVisible..lastVisible) {
+            val item = adapter.getItemAt(i) ?: continue
+            if (item is AnchorGroupItem && item.replies.any { !it.isRead }) {
+                visibleUnreadAnchorId = item.anchor.id
+                break
+            } else if (item is GoingFishingAnchorItem && item.replies.any { !it.isRead }) {
+                visibleUnreadAnchorId = item.anchor.id
+                break
+            }
+        }
+
+        if (visibleUnreadAnchorId != null) {
+            if (pendingAnchorId != visibleUnreadAnchorId) {
+                pendingAnchorId = visibleUnreadAnchorId
+                handler.removeCallbacks(markReadRunnable)
+                handler.postDelayed(markReadRunnable, 1500)
+            }
+        } else {
+            pendingAnchorId = null
+            handler.removeCallbacks(markReadRunnable)
+        }
     }
 
     private fun setupSwipeToDelete() {
@@ -172,24 +247,19 @@ class MessagesFragment : Fragment() {
         ItemTouchHelper(swipeHandler).attachToRecyclerView(binding.rvMessages)
     }
 
-    // ✅ ИСПРАВЛЕННАЯ ЛОГИКА ОТОБРАЖЕНИЯ СОСТОЯНИЙ ЗАГРУЗКИ
     private fun observeUiState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 messagesViewModel.uiState.collectLatest { state ->
                     when (state) {
                         is MessagesUiState.Loading -> {
-                            // Первичная загрузка: показываем центральный спиннер, скрываем список
                             binding.progressBar.visibility = View.VISIBLE
                             binding.rvMessages.visibility = View.GONE
                             binding.layoutEmptyState.visibility = View.GONE
                         }
                         is MessagesUiState.Success -> {
-                            // Данные получены: скрываем спиннер, показываем список
                             binding.progressBar.visibility = View.GONE
                             binding.rvMessages.visibility = View.VISIBLE
-
-                            // Свайп управляется отдельным флагом из ViewModel
                             binding.swipeRefresh.isRefreshing = state.isRefreshing
                         }
                         is MessagesUiState.Error -> {
@@ -208,10 +278,31 @@ class MessagesFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 messagesViewModel.getFilteredFeed().collectLatest { feedItems ->
                     adapter.submitList(feedItems) {
-                        if (feedItems.isNotEmpty()) binding.rvMessages.scrollToPosition(0)
+                        // ✅ ПОСЛЕ ОБНОВЛЕНИЯ СПИСКА ПРОВЕРЯЕМ, ВИДНЫ ЛИ НЕПРОЧИТАННЫЕ ЯКОРЯ
+                        // (это спасает, если список короткий и скроллить некуда)
+                        checkVisibleAnchorsForRead()
                     }
                     binding.layoutEmptyState.visibility = if (feedItems.isEmpty()) View.VISIBLE else View.GONE
                     binding.rvMessages.visibility = if (feedItems.isEmpty()) View.GONE else View.VISIBLE
+                }
+            }
+        }
+    }
+
+    private fun observeUnreadCounts() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                messagesViewModel.unreadIncomingCount.collectLatest { count ->
+                    tabIncomingBadge?.isVisible = count > 0
+                    tabIncomingBadge?.text = if (count > 99) "99+" else count.toString()
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                messagesViewModel.unreadOutgoingCount.collectLatest { count ->
+                    tabOutgoingBadge?.isVisible = count > 0
+                    tabOutgoingBadge?.text = if (count > 99) "99+" else count.toString()
                 }
             }
         }
@@ -228,6 +319,7 @@ class MessagesFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        handler.removeCallbacks(markReadRunnable)
         _binding = null
         super.onDestroyView()
     }

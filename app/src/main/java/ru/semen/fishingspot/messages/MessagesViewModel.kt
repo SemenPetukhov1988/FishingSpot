@@ -36,6 +36,12 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
     private val _hiddenIds = MutableStateFlow<Set<String>>(emptySet())
 
+    private val _unreadIncomingCount = MutableStateFlow(0)
+    val unreadIncomingCount: StateFlow<Int> = _unreadIncomingCount.asStateFlow()
+
+    private val _unreadOutgoingCount = MutableStateFlow(0)
+    val unreadOutgoingCount: StateFlow<Int> = _unreadOutgoingCount.asStateFlow()
+
     private val _messages = MutableSharedFlow<String>()
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -64,6 +70,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 .onSuccess { items ->
                     val serverIds = items.mapNotNull { getItemId(it) }.toSet()
                     _hiddenIds.value = _hiddenIds.value intersect serverIds
+                    updateUnreadCounts(items)
                     _uiState.value = MessagesUiState.Success(items, isRefreshing = false)
                 }
                 .onFailure { error ->
@@ -75,6 +82,64 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                     }
                 }
             isLoading = false
+        }
+    }
+
+    fun markMessageAsRead(messageId: String) {
+        val current = _uiState.value
+        if (current is MessagesUiState.Success) {
+            val updatedItems = current.feedItems.map { item ->
+                when (item) {
+                    is SimpleMessageItem -> if (item.message.id == messageId) item.copy(message = item.message.copy(isRead = true)) else item
+                    is AnchorNotificationItem -> if (item.message.id == messageId) item.copy(message = item.message.copy(isRead = true)) else item
+                    is AnchorReplyNotificationItem -> if (item.notification.id == messageId) item.copy(notification = item.notification.copy(isRead = true)) else item
+                    else -> item
+                }
+            }
+            _uiState.value = current.copy(feedItems = updatedItems)
+            updateUnreadCounts(updatedItems)
+        }
+
+        viewModelScope.launch {
+            messagesRepository.markAsRead(messageId)
+        }
+    }
+
+    fun markAnchorRepliesAsRead(anchorId: String) {
+        val current = _uiState.value
+        if (current is MessagesUiState.Success) {
+            val updatedItems = current.feedItems.map { item ->
+                when (item) {
+                    is AnchorGroupItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
+                    is GoingFishingAnchorItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
+                    else -> item
+                }
+            }
+            _uiState.value = current.copy(feedItems = updatedItems)
+            updateUnreadCounts(updatedItems)
+        }
+
+        viewModelScope.launch {
+            messagesRepository.markRepliesAsRead(anchorId)
+        }
+    }
+
+    private fun updateUnreadCounts(items: List<FeedItem>) {
+        _unreadIncomingCount.value = items.count { item ->
+            when (item) {
+                is SimpleMessageItem -> !item.message.isRead
+                is AnchorNotificationItem -> !item.message.isRead
+                is AnchorReplyNotificationItem -> !item.notification.isRead
+                else -> false
+            }
+        }
+
+        _unreadOutgoingCount.value = items.count { item ->
+            when (item) {
+                is AnchorGroupItem -> item.replies.any { !it.isRead }
+                is GoingFishingAnchorItem -> item.replies.any { !it.isRead }
+                else -> false
+            }
         }
     }
 
@@ -91,97 +156,69 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // ✅ Каскадное удаление при свайпе
     fun hideItem(item: FeedItem) {
         val id = getItemId(item) ?: return
         _hiddenIds.value = _hiddenIds.value + id
 
         viewModelScope.launch {
             when (item) {
-                is SimpleMessageItem -> {
-                    messagesRepository.deleteMessage(item.message.id)
-                        .onFailure {
-                            _hiddenIds.value = _hiddenIds.value - id
-                            _messages.emit("Не удалось удалить сообщение")
-                        }
-                }
-                is AnchorNotificationItem -> {
-                    messagesRepository.deleteMessage(item.message.id)
-                        .onFailure {
-                            _hiddenIds.value = _hiddenIds.value - id
-                            _messages.emit("Не удалось удалить уведомление")
-                        }
-                }
-                is AnchorReplyNotificationItem -> {
-                    messagesRepository.deleteMessage(item.notification.id)
-                        .onFailure {
-                            _hiddenIds.value = _hiddenIds.value - id
-                            _messages.emit("Не удалось удалить уведомление")
-                        }
-                }
-                is AnchorGroupItem -> {
-                    messagesRepository.deleteAnchor(item.anchor.id)
-                        .onSuccess { _messages.emit("Якорь удалён 🗑️") }
-                        .onFailure {
-                            _hiddenIds.value = _hiddenIds.value - id
-                            _messages.emit("Не удалось удалить якорь")
-                        }
-                }
-                is GoingFishingAnchorItem -> {
-                    messagesRepository.deleteAnchor(item.anchor.id)
-                        .onSuccess { _messages.emit("Якорь удалён 🗑️") }
-                        .onFailure {
-                            _hiddenIds.value = _hiddenIds.value - id
-                            _messages.emit("Не удалось удалить якорь")
-                        }
-                }
+                is SimpleMessageItem -> messagesRepository.deleteMessage(item.message.id)
+                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                is AnchorNotificationItem -> messagesRepository.deleteMessage(item.message.id)
+                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                is AnchorReplyNotificationItem -> messagesRepository.deleteMessage(item.notification.id)
+                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                is AnchorGroupItem -> messagesRepository.deleteAnchor(item.anchor.id)
+                    .onSuccess { _messages.emit("Якорь удалён 🗑️") }
+                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                is GoingFishingAnchorItem -> messagesRepository.deleteAnchor(item.anchor.id)
+                    .onSuccess { _messages.emit("Якорь удалён 🗑️") }
+                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
             }
         }
     }
 
-    fun createAnchor(
-        type: AnchorType,
-        contentText: String,
-        lat: Double,
-        lon: Double,
-        plannedDate: Long = 0L,
-        receiverId: String = ""
+    fun createAnchor(type: AnchorType, contentText: String, lat: Double, lon: Double, plannedDate: Long = 0L, receiverId: String = "") {
+        viewModelScope.launch {
+            val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
+            val userName = getCurrentUserName()
+            messagesRepository.createAnchor(userId, userName, type, contentText, lat, lon, plannedDate, receiverId)
+                .onSuccess { loadFeed(); _messages.emit("Якорь создан! 🎣") }
+                .onFailure { error -> _messages.emit("Ошибка создания: ${error.message}") }
+        }
+    }
+
+    // ✅ ДОБАВЛЕН ПАРАМЕТР anchorOwnerId
+    fun sendWish(anchorId: String, anchorOwnerId: String) {
+        sendReply(anchorId, anchorOwnerId, ReplyType.WISH, "Хорошей рыбалки! 🎣")
+    }
+
+    // ✅ ДОБАВЛЕН ПАРАМЕТР anchorOwnerId
+    fun sendReply(
+        anchorId: String,
+        anchorOwnerId: String,
+        replyType: ReplyType,
+        replyText: String,
+        recSpotLat: Double = 0.0,
+        recSpotLon: Double = 0.0
     ) {
         viewModelScope.launch {
             val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
             val userName = getCurrentUserName()
-
-            messagesRepository.createAnchor(
-                userId, userName, type, contentText, lat, lon, plannedDate, receiverId
-            )
-                .onSuccess {
-                    loadFeed()
-                    _messages.emit("Якорь создан! 🎣")
-                }
-                .onFailure { error ->
-                    _messages.emit("Ошибка создания якоря: ${error.message}")
-                }
-        }
-    }
-
-    fun sendWish(anchorId: String) {
-        sendReply(anchorId, ReplyType.WISH, "Хорошей рыбалки! 🎣")
-    }
-
-    fun sendReply(anchorId: String, replyType: ReplyType, replyText: String, recSpotLat: Double = 0.0, recSpotLon: Double = 0.0) {
-        viewModelScope.launch {
-            val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
-            val userName = getCurrentUserName()
             val userAvatar = getCurrentUserAvatar()
-
-            messagesRepository.sendReply(userId, userName, userAvatar, anchorId, replyType, replyText, recSpotLat, recSpotLon)
-                .onSuccess {
-                    loadFeed()
-                    _messages.emit("Ответ отправлен! 🎣")
-                }
-                .onFailure { error ->
-                    _messages.emit("Ошибка отправки: ${error.message}")
-                }
+            messagesRepository.sendReply(
+                userId,
+                userName,
+                userAvatar,
+                anchorId,
+                anchorOwnerId, // ✅ Передаем в репозиторий
+                replyType,
+                replyText,
+                recSpotLat,
+                recSpotLon
+            )
+                .onSuccess { loadFeed(); _messages.emit("Ответ отправлен! 🎣") }
+                .onFailure { error -> _messages.emit("Ошибка отправки: ${error.message}") }
         }
     }
 
@@ -190,10 +227,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             _hiddenIds.value = _hiddenIds.value + messageId
             friendsRepository.acceptFriendRequest(senderId, messageId)
                 .onSuccess { loadFeed() }
-                .onFailure {
-                    _hiddenIds.value = _hiddenIds.value - messageId
-                    _messages.emit("Ошибка принятия заявки: ${it.message}")
-                }
+                .onFailure { _hiddenIds.value = _hiddenIds.value - messageId; _messages.emit("Ошибка: ${it.message}") }
         }
     }
 
@@ -201,10 +235,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _hiddenIds.value = _hiddenIds.value + messageId
             messagesRepository.deleteMessage(messageId)
-                .onFailure {
-                    _hiddenIds.value = _hiddenIds.value - messageId
-                    _messages.emit("Не удалось отклонить заявку")
-                }
+                .onFailure { _hiddenIds.value = _hiddenIds.value - messageId; _messages.emit("Не удалось отклонить") }
         }
     }
 
@@ -218,11 +249,8 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         is AnchorReplyNotificationItem -> item.notification.id
     }
 
-    private fun isOutgoingItem(item: FeedItem): Boolean =
-        item is AnchorGroupItem || item is GoingFishingAnchorItem
-
+    private fun isOutgoingItem(item: FeedItem): Boolean = item is AnchorGroupItem || item is GoingFishingAnchorItem
     private fun isIncomingItem(item: FeedItem): Boolean = !isOutgoingItem(item)
-
     private fun getCurrentUserName(): String = UserSessionManager.getCurrentNickname(getApplication()) ?: "Рыбак"
     private fun getCurrentUserAvatar(): String = ""
 }

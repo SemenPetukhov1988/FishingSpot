@@ -18,7 +18,6 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import ru.semen.fishingspot.databinding.DialogReplyToPlanBinding
-
 import ru.semen.fishingspot.messages.MessagesViewModel
 import ru.semen.fishingspot.messages.data.enums.ReplyType
 
@@ -28,23 +27,25 @@ class ReplyToPlanDialog : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
     private var mapView: MapView? = null
 
-    // ✅ ИСПОЛЬЗУЕМ НОВУЮ VIEWMODEL
     private val messagesViewModel: MessagesViewModel by activityViewModels()
 
     private var anchorId: String = ""
+    private var anchorOwnerId: String = "" // ✅ НОВОЕ ПОЛЕ
     private var spotLat: Double = 0.0
     private var spotLon: Double = 0.0
 
     companion object {
         private const val ARG_ANCHOR_ID = "anchor_id"
+        private const val ARG_ANCHOR_OWNER_ID = "anchor_owner_id" // ✅ НОВЫЙ АРГУМЕНТ
         private const val ARG_LAT = "lat"
         private const val ARG_LON = "lon"
 
-        // ✅ НОВАЯ СИГНАТУРА: без senderId
-        fun newInstance(anchorId: String, lat: Double, lon: Double): ReplyToPlanDialog {
+        // ✅ ОБНОВЛЕННАЯ СИГНАТУРА: добавлен anchorOwnerId
+        fun newInstance(anchorId: String, anchorOwnerId: String, lat: Double, lon: Double): ReplyToPlanDialog {
             return ReplyToPlanDialog().apply {
                 arguments = Bundle().apply {
                     putString(ARG_ANCHOR_ID, anchorId)
+                    putString(ARG_ANCHOR_OWNER_ID, anchorOwnerId) // ✅ Передаем
                     putDouble(ARG_LAT, lat)
                     putDouble(ARG_LON, lon)
                 }
@@ -61,6 +62,7 @@ class ReplyToPlanDialog : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         anchorId = arguments?.getString(ARG_ANCHOR_ID) ?: run { dismiss(); return }
+        anchorOwnerId = arguments?.getString(ARG_ANCHOR_OWNER_ID) ?: "" // ✅ Извлекаем
         spotLat = arguments?.getDouble(ARG_LAT) ?: 0.0
         spotLon = arguments?.getDouble(ARG_LON) ?: 0.0
 
@@ -68,7 +70,6 @@ class ReplyToPlanDialog : BottomSheetDialogFragment() {
 
         binding.btnCloseReply.setOnClickListener { dismiss() }
 
-        // ✅ ОТПРАВКА ОТВЕТА ЧЕРЕЗ НОВЫЙ МЕТОД VIEWMODEL
         binding.btnSendReply.setOnClickListener {
             val replyText = binding.etReplyText.text.toString().trim()
             if (replyText.isEmpty()) {
@@ -76,7 +77,6 @@ class ReplyToPlanDialog : BottomSheetDialogFragment() {
                 return@setOnClickListener
             }
 
-            // Простая эвристика для определения типа ответа
             val replyType = if (replyText.lowercase().contains("хорошей") ||
                 replyText.lowercase().contains("ни хвоста")) {
                 ReplyType.WISH
@@ -84,8 +84,10 @@ class ReplyToPlanDialog : BottomSheetDialogFragment() {
                 ReplyType.ADVICE
             }
 
+            // ✅ ПЕРЕДАЕМ anchorOwnerId В VIEWMODEL
             messagesViewModel.sendReply(
                 anchorId = anchorId,
+                anchorOwnerId = anchorOwnerId,
                 replyType = replyType,
                 replyText = replyText
             )

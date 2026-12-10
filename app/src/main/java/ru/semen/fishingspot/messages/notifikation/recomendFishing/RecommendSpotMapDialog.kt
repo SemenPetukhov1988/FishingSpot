@@ -28,7 +28,6 @@ import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.DialogRecommendSpotMapBinding
-
 import ru.semen.fishingspot.map.point.SpotViewModel
 import ru.semen.fishingspot.map.point.data.FishingSpot
 import ru.semen.fishingspot.messages.MessagesViewModel
@@ -41,10 +40,7 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
 
     private var mapView: MapView? = null
 
-    // ✅ ИСПОЛЬЗУЕМ НОВУЮ VIEWMODEL ДЛЯ ОТПРАВКИ ОТВЕТА
     private val messagesViewModel: MessagesViewModel by activityViewModels()
-
-    // SpotViewModel оставляем, так как она отвечает за отображение точек на карте
     private val spotViewModel: SpotViewModel by activityViewModels()
 
     private var locationOverlay: MyLocationNewOverlay? = null
@@ -52,14 +48,13 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
     private var isLocationAlreadyShown = false
     private var lastUserLocation: GeoPoint? = null
 
-    // ✅ СОСТОЯНИЕ ВЫБОРА ТОЧКИ
     private var selectedSpotId: String? = null
     private var isNewSpot: Boolean = false
     private var newSpotCoordinates: GeoPoint? = null
     private var existingSpotCoordinates: GeoPoint? = null
 
-    // ✅ ХРАНИМ ТОЛЬКО ID ЯКОРЯ
     private var anchorId: String = ""
+    private var anchorOwnerId: String = "" // ✅ НОВОЕ ПОЛЕ
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -69,13 +64,15 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
 
     companion object {
         private const val ARG_ANCHOR_ID = "anchor_id"
+        private const val ARG_ANCHOR_OWNER_ID = "anchor_owner_id" // ✅ НОВЫЙ АРГУМЕНТ
         private const val DEFAULT_ZOOM = 16.0
 
-        // ✅ НОВАЯ СИГНАТУРА: только anchorId
-        fun newInstance(anchorId: String): RecommendSpotMapDialog {
+        // ✅ ОБНОВЛЕННАЯ СИГНАТУРА: добавлен anchorOwnerId
+        fun newInstance(anchorId: String, anchorOwnerId: String): RecommendSpotMapDialog {
             return RecommendSpotMapDialog().apply {
                 arguments = Bundle().apply {
                     putString(ARG_ANCHOR_ID, anchorId)
+                    putString(ARG_ANCHOR_OWNER_ID, anchorOwnerId) // ✅ Передаем
                 }
             }
         }
@@ -90,6 +87,7 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         anchorId = arguments?.getString(ARG_ANCHOR_ID) ?: run { dismiss(); return }
+        anchorOwnerId = arguments?.getString(ARG_ANCHOR_OWNER_ID) ?: "" // ✅ Извлекаем
 
         initMap()
 
@@ -108,7 +106,6 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
 
         binding.btnCloseDialog.setOnClickListener { dismiss() }
 
-        // ✅ ОТПРАВКА РЕКОМЕНДАЦИИ ЧЕРЕЗ НОВУЮ VIEWMODEL
         binding.btnSendSpot.setOnClickListener {
             if (selectedSpotId == null && !isNewSpot) {
                 showQuickFeedback("Выберите точку на карте!")
@@ -117,7 +114,6 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
 
             val comment = binding.etSpotComment.text.toString().trim()
 
-            // ✅ ПРАВИЛЬНОЕ ОПРЕДЕЛЕНИЕ КООРДИНАТ
             val recLat: Double
             val recLon: Double
 
@@ -129,13 +125,12 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
                 recLon = existingSpotCoordinates?.longitude ?: 0.0
             }
 
-            Log.d("SEND_REC_DEBUG", "📤 Отправка рекомендации: anchor=$anchorId")
-            Log.d("SEND_REC_DEBUG", "   Координаты: lat=$recLat, lon=$recLon, spotId=${selectedSpotId.orEmpty()}")
-            Log.d("SEND_REC_DEBUG", "   Комментарий: '$comment'")
+            Log.d("SEND_REC_DEBUG", "📤 Отправка рекомендации: anchor=$anchorId, owner=$anchorOwnerId")
 
-            // ✅ ВЫЗЫВАЕМ НОВЫЙ МЕТОД SENDREPLY С ТИПОМ SPOT_REC
+            // ✅ ПЕРЕДАЕМ anchorOwnerId В VIEWMODEL
             messagesViewModel.sendReply(
                 anchorId = anchorId,
+                anchorOwnerId = anchorOwnerId,
                 replyType = ReplyType.SPOT_REC,
                 replyText = comment,
                 recSpotLat = recLat,
@@ -147,7 +142,6 @@ class RecommendSpotMapDialog : BottomSheetDialogFragment() {
         }
     }
 
-    // ✅ БЕЗОПАСНАЯ АНИМАЦИЯ УВЕДОМЛЕНИЯ (без изменений)
     private fun showQuickFeedback(message: String) {
         val currentBinding = _binding ?: return
 

@@ -8,7 +8,7 @@
     android:paddingTop="12dp"
     android:paddingBottom="4dp">
 
-    <!-- ШАПКА УВЕДОМЛЕНИЯ С АВАТАРКОЙ -->
+    <!-- ШАПКА УВЕДОМЛЕНИЯ -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -32,17 +32,33 @@
             android:orientation="vertical"
             android:layout_marginStart="12dp">
 
-            <!-- ✅ Текст уведомления — крупнее и жирный -->
-            <TextView
-                android:id="@+id/tvSenderName"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="#222222"
-                android:lineSpacingExtra="1dp"/>
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <!-- ✅ Время — чуть крупнее и жирнее -->
+                <TextView
+                    android:id="@+id/tvSenderName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#222222"
+                    android:lineSpacingExtra="1dp"/>
+
+                <!-- ✅ СИНЯЯ ТОЧКА -->
+                <View
+                    android:id="@+id/viewUnreadIndicator"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/circle_background_blue"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tvTime"
                 android:layout_width="wrap_content"
@@ -54,7 +70,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Кнопки действий -->
+    <!-- КНОПКИ -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

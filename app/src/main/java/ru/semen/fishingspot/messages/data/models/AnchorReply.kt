@@ -11,6 +11,8 @@ data class AnchorReply(
     val type: ReplyType = ReplyType.WISH,
     val replyText: String = "",         // Текст ответа
     val recSpotLat: Double = 0.0,       // Координаты рекомендованной точки
+    val anchorOwnerId: String = "",
     val recSpotLon: Double = 0.0,
-    val createdAt: Long = 0L            // Время ответа (мс)
+    val createdAt: Long = 0L,           // Время ответа (мс)
+    val isRead: Boolean = false         // ✅ НОВОЕ ПОЛЕ: Прочитан ли ответ автором якоря
 )

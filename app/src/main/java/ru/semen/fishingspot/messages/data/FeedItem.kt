@@ -17,13 +17,15 @@ data class SimpleMessageItem(
 data class AnchorGroupItem(
     val anchor: Anchor,
     val replies: List<AnchorReply> = emptyList(),
-    override val timestamp: Long = anchor.createdAt
+    // ✅ Сортируем по свежести: либо время создания якоря, либо время последнего ответа
+    override val timestamp: Long = maxOf(anchor.createdAt, replies.maxOfOrNull { it.createdAt } ?: 0L)
 ) : FeedItem
 
 data class GoingFishingAnchorItem(
     val anchor: Anchor,
     val replies: List<AnchorReply> = emptyList(),
-    override val timestamp: Long = anchor.createdAt
+    // ✅ То же самое для GOING_FISHING
+    override val timestamp: Long = maxOf(anchor.createdAt, replies.maxOfOrNull { it.createdAt } ?: 0L)
 ) : FeedItem
 
 data class AnchorNotificationItem(

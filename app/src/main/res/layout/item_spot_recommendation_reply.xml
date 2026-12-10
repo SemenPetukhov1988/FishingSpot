@@ -3,9 +3,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
+    android:gravity="center_vertical"
     android:paddingBottom="6dp">
 
-    <!-- ✅ АВАТАРКА -->
+    <!-- АВАТАРКА -->
     <ImageView
         android:id="@+id/ivRecAvatar"
         android:layout_width="24dp"
@@ -14,21 +15,23 @@
         android:src="@drawable/fisherbl"
         android:scaleType="centerCrop" />
 
+    <!-- Контейнер для контента -->
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_weight="1"
         android:orientation="vertical">
 
         <!-- ТЕКСТ КОММЕНТАРИЯ -->
         <TextView
             android:id="@+id/tvRecText"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="#0288D1"
             android:textSize="13sp"
             android:lineSpacingExtra="1dp"/>
 
-        <!-- ССЫЛКА-КНОПКА (TextView вместо MaterialButton) -->
+        <!-- ССЫЛКА-КНОПКА -->
         <TextView
             android:id="@+id/btnShowRecMap"
             android:layout_width="wrap_content"
@@ -48,4 +51,14 @@
             android:focusable="true" />
 
     </LinearLayout>
+
+    <!-- ✅ СИНЯЯ ТОЧКА ДЛЯ НЕПРОЧИТАННОГО ОТВЕТА -->
+    <View
+        android:id="@+id/viewReplyUnreadIndicator"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/circle_background_blue"
+        android:visibility="gone" />
+
 </LinearLayout>
