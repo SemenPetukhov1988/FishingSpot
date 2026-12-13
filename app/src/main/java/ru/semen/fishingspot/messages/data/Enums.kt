@@ -51,7 +51,8 @@ enum class MessageTypeV2(val value: String) {
     SPOT_REJECTED("SPOT_REJECTED"),
 
     // ✅ НОВЫЙ ТИП: Точка создана для друзей
-    SPOT_FRIEND_CREATED("SPOT_FRIEND_CREATED");
+    SPOT_FRIEND_CREATED("SPOT_FRIEND_CREATED"),
+    SPOT_BECAME_PUBLIC("SPOT_BECAME_PUBLIC") ;
 
     companion object {
         fun fromString(value: String): MessageTypeV2 {

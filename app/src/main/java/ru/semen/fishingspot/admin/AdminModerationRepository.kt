@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import io.appwrite.Query
 import ru.semen.fishingspot.map.point.data.FishingSpot
+import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
 import ru.semen.fishingspot.utils.AppwriteManager
 
 class AdminModerationRepository(private val context: Context) {
@@ -68,6 +69,7 @@ class AdminModerationRepository(private val context: Context) {
             )
             val authorId = spotDoc.data["authorId"] as? String ?: ""
             val spotName = spotDoc.data["name"] as? String ?: "Без названия"
+            val authorName = spotDoc.data["authorName"] as? String ?: "Рыбак"
 
             // 2. Обновляем статус точки
             AppwriteManager.databases.updateDocument(
@@ -78,7 +80,7 @@ class AdminModerationRepository(private val context: Context) {
             )
             Log.d(TAG, "✅ Точка $documentId одобрена")
 
-            // 3. Отправляем уведомление автору
+            // 3. Отправляем уведомление автору (твой существующий код)
             if (authorId.isNotEmpty()) {
                 try {
                     val notificationData = mapOf(
@@ -88,7 +90,7 @@ class AdminModerationRepository(private val context: Context) {
                         "type" to "SPOT_APPROVED",
                         "contentText" to "Ваша точка \"$spotName\" успешно прошла модерацию и опубликована на карте!",
                         "relatedSpotId" to documentId,
-                        "anchorId" to "", // ✅ ДОБАВЛЕНО (обязательное поле)
+                        "anchorId" to "",
                         "isRead" to false,
                         "createdAt" to System.currentTimeMillis()
                     )
@@ -102,9 +104,51 @@ class AdminModerationRepository(private val context: Context) {
                     Log.d(TAG, "📩 Уведомление об одобрении отправлено автору $authorId")
                 } catch (e: Exception) {
                     Log.e(TAG, "❌ Ошибка отправки уведомления об одобрении: ${e.message}", e)
-                    if (e is io.appwrite.exceptions.AppwriteException) {
-                        Log.e(TAG, "   code=${e.code}, type=${e.type}, response=${e.response}")
+                }
+            }
+
+            // ✅ 4. НОВАЯ ЛОГИКА: Рассылка друзьям о публикации точки
+            // ✅ 4. Рассылка друзьям о публикации точки
+            if (authorId.isNotEmpty()) {
+                try {
+                    val userDoc = AppwriteManager.databases.getDocument(
+                        databaseId = databaseId,
+                        collectionId = "6ad5022b003770d2864c",
+                        documentId = authorId
+                    )
+                    val friendIds = (userDoc.data["friends"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+
+                    if (friendIds.isNotEmpty()) {
+                        val authorAvatar = ru.semen.fishingspot.utils.ProfileCache.getAvatar(authorId)
+
+                        for (friendId in friendIds) {
+                            try {
+                                AppwriteManager.databases.createDocument(
+                                    databaseId = databaseId,
+                                    collectionId = messagesCollectionId,
+                                    documentId = io.appwrite.ID.unique(),
+                                    data = mapOf(
+                                        "senderId" to authorId,
+                                        "senderName" to authorName,
+                                        "senderAvatarUrl" to authorAvatar,
+                                        "recipientId" to friendId,
+                                        // ✅ ИСПОЛЬЗУЕМ НОВЫЙ ТИП ИЗ ENUM
+                                        "type" to MessageTypeV2.SPOT_BECAME_PUBLIC.value,
+                                        "contentText" to "$authorName опубликовал точку \"$spotName\" на общей карте!",
+                                        "relatedSpotId" to documentId,
+                                        "anchorId" to "",
+                                        "isRead" to false,
+                                        "createdAt" to System.currentTimeMillis()
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                Log.e(TAG, "❌ Ошибка отправки другу $friendId: ${e.message}")
+                            }
+                        }
+                        Log.d(TAG, "📤 Уведомления о публикации отправлены ${friendIds.size} друзьям")
                     }
+                } catch (e: Exception) {
+                    Log.e(TAG, "⚠️ Не удалось получить друзей для рассылки: ${e.message}")
                 }
             }
 

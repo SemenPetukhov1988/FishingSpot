@@ -256,21 +256,47 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSpotVisibility(documentId: String, newVisibility: String) {
         viewModelScope.launch {
             if (!hasNetwork()) return@launch
+
+            // Сначала получаем текущую точку, чтобы знать её название и ID автора
+            val currentSpot = _detailsState.value.let { state ->
+                if (state is DetailsState.Content && state.spot.documentId == documentId) state.spot
+                else null
+            } ?: run {
+                // Если точки нет в состоянии, пробуем найти в списках
+                (_mySpots.value ?: emptyList()).find { it.documentId == documentId }
+            }
+
+            if (currentSpot == null) {
+                _errorMessage.value = "Не удалось найти точку для обновления"
+                return@launch
+            }
+
             val result = server.updateSpotVisibility(documentId, newVisibility)
+
             if (result.isSuccess) {
-                val currentState = _detailsState.value
-                if (currentState is DetailsState.Content && currentState.spot.documentId == documentId) {
-                    val updated = currentState.spot.copy(
-                        visibility = newVisibility,
-                        isPublicOnMap = newVisibility == "public"
-                    )
-                    _detailsState.value = DetailsState.Content(updated)
-                    _currentSpotDetails.value = updated
-                    upsertInLists(updated)
-                } else {
-                    refreshMap()
-                }
+                val updatedSpot = currentSpot.copy(
+                    visibility = newVisibility,
+                    isPublicOnMap = newVisibility == "public"
+                )
+
+                // Обновляем UI
+                _detailsState.value = DetailsState.Content(updatedSpot)
+                _currentSpotDetails.value = updatedSpot
+                upsertInLists(updatedSpot)
                 _errorMessage.value = null
+
+                // ✅ ЕСЛИ ВКЛЮЧИЛИ РЕЖИМ "ДЛЯ ДРУЗЕЙ" — ОТПРАВЛЯЕМ УВЕДОМЛЕНИЯ
+                if (newVisibility == "friends") {
+                    server.notifyFriendsAboutNewSpot(
+                        authorId = updatedSpot.authorId,
+                        authorName = updatedSpot.authorName,
+                        spotId = updatedSpot.documentId,
+                        spotName = updatedSpot.name
+                    ).onFailure { e ->
+                        Log.e(TAG, "⚠️ Не удалось разослать уведомления друзьям: ${e.message}")
+                        // Не показываем ошибку пользователю, так как статус точки уже сменился
+                    }
+                }
             } else {
                 _errorMessage.value = "Ошибка изменения видимости: ${result.exceptionOrNull()?.message}"
             }

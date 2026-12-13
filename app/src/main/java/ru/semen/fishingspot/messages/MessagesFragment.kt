@@ -55,7 +55,7 @@ class MessagesFragment : Fragment() {
     private var tabOutgoingBadge: TextView? = null
 
     // ✅ ФЛАГ: нужно ли прокрутить в начало после обновления
-    private var scrollToTopOnNextUpdate = false
+    private var scrollToTopOnNextUpdate = true
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -68,6 +68,8 @@ class MessagesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        scrollToTopOnNextUpdate = true
 
         setupTabs()
         setupAdapter()
@@ -82,7 +84,6 @@ class MessagesFragment : Fragment() {
             SignalTypeBottomSheet().show(childFragmentManager, "signal_type_sheet")
         }
 
-        // ✅ УСТАНАВЛИВАЕМ ФЛАГ ПРИ СВАЙПЕ
         binding.swipeRefresh.setOnRefreshListener {
             scrollToTopOnNextUpdate = true
             messagesViewModel.refresh()
@@ -91,6 +92,7 @@ class MessagesFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        scrollToTopOnNextUpdate = true
         messagesViewModel.loadFeed()
     }
 
@@ -120,6 +122,7 @@ class MessagesFragment : Fragment() {
                     0 -> messagesViewModel.switchTab(TabType.INCOMING)
                     1 -> messagesViewModel.switchTab(TabType.OUTGOING)
                 }
+                scrollToTopOnNextUpdate = true
                 binding.rvMessages.scrollToPosition(0)
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
@@ -193,14 +196,12 @@ class MessagesFragment : Fragment() {
                     else -> {}
                 }
             },
-            // ✅ ДОБАВЛЕН НОВЫЙ КОЛБЭК ДЛЯ ОТКРЫТИЯ ДЕТАЛЕЙ
-            // ✅ ОБНОВЛЕННЫЙ КОЛБЭК (принимает highlightCommentId)
             onOpenSpotDetails = { spotId, highlightCommentId ->
                 try {
                     val bundle = Bundle().apply {
                         putString("document_id", spotId)
                         putInt("source_tab", R.id.mainTabsFragment)
-                        highlightCommentId?.let { putString("highlight_comment_id", it) } // ✅ Подсветка
+                        highlightCommentId?.let { putString("highlight_comment_id", it) }
                     }
                     findNavController().navigate(
                         R.id.spotDetailsFragment,
@@ -227,6 +228,9 @@ class MessagesFragment : Fragment() {
     }
 
     private fun checkVisibleAnchorsForRead() {
+        // ✅ ЗАЩИТА ОТ NULL BINDING
+        if (_binding == null) return
+
         val layoutManager = binding.rvMessages.layoutManager as? LinearLayoutManager ?: return
         val firstVisible = layoutManager.findFirstVisibleItemPosition()
         val lastVisible = layoutManager.findLastVisibleItemPosition()
@@ -302,14 +306,18 @@ class MessagesFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 messagesViewModel.getFilteredFeed().collectLatest { feedItems ->
                     adapter.submitList(feedItems) {
-                        // ✅ ПРОВЕРЯЕМ ФЛАГ: если был свайп — скроллим в начало
+                        // ✅ ЗАЩИТА ОТ NULL BINDING
+                        if (_binding == null) return@submitList
+
                         if (scrollToTopOnNextUpdate) {
                             binding.rvMessages.scrollToPosition(0)
                             scrollToTopOnNextUpdate = false
                         }
-                        // Проверка непрочитанных якорей (старая логика)
                         checkVisibleAnchorsForRead()
                     }
+                    // ✅ ЗАЩИТА ОТ NULL BINDING
+                    if (_binding == null) return@collectLatest
+
                     binding.layoutEmptyState.visibility = if (feedItems.isEmpty()) View.VISIBLE else View.GONE
                     binding.rvMessages.visibility = if (feedItems.isEmpty()) View.GONE else View.VISIBLE
                 }
@@ -347,7 +355,7 @@ class MessagesFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()          // ✅ обязательно, первой строкой
+        super.onDestroyView()
         handler.removeCallbacks(markReadRunnable)
         _binding = null
     }

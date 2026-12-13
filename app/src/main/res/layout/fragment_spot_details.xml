@@ -130,7 +130,7 @@
                     android:visibility="visible"/>
             </FrameLayout>
 
-            <!-- ✅ 3. ТЕКСТ ПОСТА (НОВЫЙ БЛОК ПОД ФОТО) -->
+            <!-- ✅ 3. ТЕКСТ ПОСТА -->
             <TextView
                 android:id="@+id/tvPostText"
                 android:layout_width="match_parent"
@@ -142,7 +142,7 @@
                 android:background="#FFFFFF"
                 android:visibility="gone" />
 
-            <!-- 4. ПАНЕЛЬ ДЕЙСТВИЙ (ЛАЙК + КОММЕНТАРИИ) -->
+            <!-- 4. ПАНЕЛЬ ДЕЙСТВИЙ -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -217,7 +217,7 @@
                 android:background="#E7E8EC"
                 android:layout_marginBottom="16dp"/>
 
-            <!-- 5. ОПИСАНИЕ И ДЕТАЛИ УЛОВА (МЕТА-ИНФО) -->
+            <!-- 5. ОПИСАНИЕ И ДЕТАЛИ УЛОВА -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -241,7 +241,7 @@
                     app:cornerRadius="8dp"
                     android:layout_marginBottom="12dp"/>
 
-                <!-- Техническое описание (снасти/мета) -->
+                <!-- Техническое описание -->
                 <TextView
                     android:id="@+id/tvDescription"
                     android:layout_width="match_parent"
@@ -252,7 +252,7 @@
                     android:lineSpacingExtra="4dp" />
             </LinearLayout>
 
-            <!-- 6. КНОПКИ УПРАВЛЕНИЯ ТОЧКОЙ (БЕЗ ИЗМЕНЕНИЙ) -->
+            <!-- 6. КНОПКИ УПРАВЛЕНИЯ ТОЧКОЙ -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -297,6 +297,7 @@
                         android:layout_marginEnd="8dp"
                         android:visibility="gone"/>
 
+                    <!-- ✅ КНОПКА ПУБЛИЧНОСТИ СКРЫТА (visibility="gone") -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTogglePublicMap"
                         style="?attr/materialButtonOutlinedStyle"

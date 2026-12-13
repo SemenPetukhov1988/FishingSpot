@@ -137,6 +137,23 @@ class MessagesAdapter(
                         }
                     }
                 }
+
+                MessageTypeV2.SPOT_BECAME_PUBLIC -> {
+                    binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
+                    binding.tvMessageAction.text = msg.contentText ?: "Опубликовал точку на общей карте 🌍"
+
+                    val spotId = msg.relatedSpotId
+                    if (!spotId.isNullOrBlank()) {
+                        binding.btnViewSpotDetails.isVisible = true
+                        binding.btnViewSpotDetails.setOnClickListener {
+                            if (!msg.isRead) {
+                                fadeOutView(binding.viewUnreadIndicator)
+                                onMarkAsRead?.invoke(item)
+                            }
+                            onOpenSpotDetails?.invoke(spotId, null)
+                        }
+                    }
+                }
                 else -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
                     binding.tvMessageAction.text = msg.type.value.replace("_", " ").lowercase()

@@ -108,7 +108,6 @@ class SpotDetailsFragment : Fragment() {
         }
 
         // ✅ ГЛАВНАЯ ПРАВКА: наблюдаем за detailsState вместо currentSpotDetails.
-        // Пока Loading — рендер не вызывается вообще, старая точка мелькнуть не может.
         spotViewModel.detailsState.observe(viewLifecycleOwner) { state ->
             if (_binding == null) return@observe
             when (state) {
@@ -118,7 +117,7 @@ class SpotDetailsFragment : Fragment() {
                     binding.progressBar.visibility = View.GONE
                     render(state.spot)
 
-                    // Логика автооткрытия шторки при переходе из уведомления (без изменений)
+                    // Логика автооткрытия шторки при переходе из уведомления
                     if (!highlightCommentId.isNullOrEmpty()) {
                         CommentsBottomSheetDialogFragment.newInstance(
                             spotId = state.spot.documentId,
@@ -197,10 +196,13 @@ class SpotDetailsFragment : Fragment() {
 
         val canManage = online && isAuthor
         binding.btnDeleteSpot.visibility = if (canManage) View.VISIBLE else View.GONE
+
+        // ✅ ЛОГИКА ДЛЯ КНОПКИ ДРУЗЕЙ (ОСТАЛАСЬ БЕЗ ИЗМЕНЕНИЙ)
         binding.btnToggleFriendsVisibility.visibility = if (canManage && spot.visibility != "public") View.VISIBLE else View.GONE
         binding.btnToggleFriendsVisibility.text = if (spot.visibility == "friends") " Скрыть от друзей" else "👥 Показать точку друзьям"
-        binding.btnTogglePublicMap.visibility = if (canManage) View.VISIBLE else View.GONE
-        binding.btnTogglePublicMap.text = if (spot.visibility == "public") "🌍 Скрыть с публичной карты" else " Показать на публичной карте"
+
+        // ✅ КНОПКА ПУБЛИЧНОСТИ УДАЛЕНА ИЗ ЛОГИКИ (ВСЕГДА СКРЫТА)
+        binding.btnTogglePublicMap.visibility = View.GONE
 
         updateFavoriteButton()
     }
@@ -227,7 +229,7 @@ class SpotDetailsFragment : Fragment() {
         }
     }
 
-    // УМНАЯ ЛОГИКА КНОПКИ НАЗАД (без изменений)
+    // УМНАЯ ЛОГИКА КНОПКИ НАЗАД
     private fun setupClickListeners() {
         binding.btnBack.setOnClickListener {
             val navController = findNavController()
@@ -235,13 +237,10 @@ class SpotDetailsFragment : Fragment() {
             val previousEntry = navController.previousBackStackEntry
             val previousDestinationId = previousEntry?.destination?.id
 
-            // Если предыдущего экрана нет ИЛИ это не вкладка сообщений —
-            // значит пришли по уведомлению (сообщения были удалены из стека)
             val isFromNotification = previousDestinationId == null ||
                     previousDestinationId != R.id.mainTabsFragment
 
             if (isFromNotification) {
-                // Сценарий А: Пришли из уведомления → явно идем в Сообщения
                 val bundle = Bundle().apply {
                     putInt("active_tab", R.id.nav_stats)
                 }
@@ -252,7 +251,6 @@ class SpotDetailsFragment : Fragment() {
                     .build()
                 navController.navigate(R.id.mainTabsFragment, bundle, navOptions)
             } else {
-                // Сценарий Б: Пришли с карты/ленты → просто возвращаемся назад
                 navController.popBackStack()
             }
         }
@@ -264,7 +262,6 @@ class SpotDetailsFragment : Fragment() {
             catch (e: Exception) { Toast.makeText(requireContext(), "Не удалось открыть карты", Toast.LENGTH_SHORT).show() }
         }
 
-        // При ручном клике тоже передаем highlightCommentId (если он еще есть)
         binding.tvCommentsCount.setOnClickListener {
             CommentsBottomSheetDialogFragment.newInstance(
                 spotId = currentSpot?.documentId ?: "",
@@ -290,13 +287,7 @@ class SpotDetailsFragment : Fragment() {
             }
         }
 
-        binding.btnTogglePublicMap.setOnClickListener {
-            val spot = currentSpot ?: return@setOnClickListener
-            val target = if (spot.visibility == "public") "private" else "public"
-            confirm("Изменить публичность?", "Новый статус: $target", "Применить") {
-                spotViewModel.updateSpotVisibility(spot.documentId, target)
-            }
-        }
+        // ✅ ОБРАБОТЧИК КЛИКА ДЛЯ btnTogglePublicMap УДАЛЕН
 
         binding.btnSaveToLocal.setOnClickListener {
             val spot = currentSpot ?: return@setOnClickListener
