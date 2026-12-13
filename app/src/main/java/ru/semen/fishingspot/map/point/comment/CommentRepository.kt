@@ -67,10 +67,8 @@ class CommentRepository {
 
                 Log.d(TAG, "👤 Пользователь: $userId ($userName)")
 
-                // ✅ ГЕНЕРИРУЕМ ID ЗАРАНЕЕ, ЧТОБЫ ПЕРЕДАТЬ ЕГО В УВЕДОМЛЕНИЕ
                 val newCommentId = ID.unique()
 
-                // 1. Создаем сам комментарий с известным ID
                 Log.d(TAG, "💾 Сохраняем комментарий в коллекцию...")
                 AppwriteManager.databases.createDocument(
                     databaseId = DATABASE_ID,
@@ -88,7 +86,6 @@ class CommentRepository {
                 )
                 Log.d(TAG, "✅ Комментарий успешно сохранен! ID: $newCommentId")
 
-                // 2. Передаем ID нового комментария в уведомление
                 Log.d(TAG, "🔔 Запускаем создание уведомления...")
                 createCommentNotification(userId, userName, myAvatarUrl, spotId, parentId, text, newCommentId)
 
@@ -106,7 +103,7 @@ class CommentRepository {
         spotId: String,
         parentId: String?,
         commentText: String,
-        newCommentId: String // ✅ НОВЫЙ ПАРАМЕТР
+        newCommentId: String
     ) {
         Log.d(NOTIF_TAG, "🔍 [NOTIF START] Определение получателя...")
 
@@ -114,13 +111,11 @@ class CommentRepository {
             val recipientId: String?
             val notificationType: String
             val targetId: String
+            var spotTitle: String = "Без названия"
 
-            // ✅ ИСПРАВЛЕНИЕ: ПОДСВЕЧИВАЕМ НОВЫЙ КОММЕНТАРИЙ ВСЕГДА
-            // Будь то ответ на другой коммент или новый коммент к точке
             val highlightId: String? = newCommentId
 
             if (!parentId.isNullOrEmpty() && parentId != "null") {
-                // Сценарий Б: Ответ на комментарий
                 Log.d(NOTIF_TAG, "📝 Сценарий Б: Ответ на комментарий $parentId")
 
                 val parentDoc = AppwriteManager.databases.getDocument(
@@ -133,19 +128,26 @@ class CommentRepository {
                     recipientId = parentUserId
                     notificationType = MessageTypeV2.REPLY_TO_COMMENT.value
                     targetId = parentId
+
+                    try {
+                        val spotDoc = AppwriteManager.databases.getDocument(DATABASE_ID, SPOTS_COL_ID, spotId)
+                        spotTitle = spotDoc.data["name"] as? String ?: "Без названия"
+                    } catch (e: Exception) { }
+
                     Log.d(NOTIF_TAG, "✅ Получатель найден: $recipientId (Тип: REPLY_TO_COMMENT)")
                 } else {
                     Log.w(NOTIF_TAG, "⏭️ Пропуск: Сам себе или автор не найден")
                     return
                 }
             } else {
-                // Сценарий А: Комментарий к точке
                 Log.d(NOTIF_TAG, "📍 Сценарий А: Комментарий к точке $spotId")
 
                 val spotDoc = AppwriteManager.databases.getDocument(
                     DATABASE_ID, SPOTS_COL_ID, spotId
                 )
                 val spotAuthorId = spotDoc.data["authorId"] as? String
+                spotTitle = spotDoc.data["name"] as? String ?: "Без названия"
+
                 Log.d(NOTIF_TAG, "👤 Владелец точки: $spotAuthorId")
 
                 if (spotAuthorId != null && spotAuthorId != senderId) {
@@ -159,7 +161,6 @@ class CommentRepository {
                 }
             }
 
-            // Создаем документ уведомления
             Log.d(NOTIF_TAG, "📤 Отправка документа в user_messages_v2...")
             AppwriteManager.databases.createDocument(
                 databaseId = DATABASE_ID,
@@ -173,10 +174,10 @@ class CommentRepository {
                     "type" to notificationType,
                     "anchorId" to targetId,
                     "contentText" to commentText,
+                    "relatedSpotTitle" to spotTitle, // ✅ НОВОЕ ПОЛЕ
                     "isRead" to false,
                     "createdAt" to System.currentTimeMillis(),
                     "relatedSpotId" to spotId,
-                    // ✅ ПЕРЕДАЕМ ТОЧНЫЙ ID КОММЕНТАРИЯ ДЛЯ ПОДСВЕТКИ
                     "highlightCommentId" to highlightId
                 )
             )

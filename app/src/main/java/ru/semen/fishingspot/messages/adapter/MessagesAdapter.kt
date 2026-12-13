@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.isVisible
 import androidx.navigation.NavOptions
 import androidx.navigation.Navigation.findNavController
 import androidx.recyclerview.widget.DiffUtil
@@ -39,7 +40,8 @@ class MessagesAdapter(
     private val onReplyToGoingFishingClick: ((lat: Double, lon: Double, anchorId: String, senderId: String) -> Unit)? = null,
     private val onRecommendSpotClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
     private val onShowRecommendationMapClick: ((lat: Double, lon: Double, senderName: String) -> Unit)? = null,
-    private val onMarkAsRead: ((FeedItem) -> Unit)? = null
+    private val onMarkAsRead: ((FeedItem) -> Unit)? = null,
+    private val onOpenSpotDetails: ((spotId: String, highlightCommentId: String?) -> Unit)? = null // ✅ ОБНОВЛЕННЫЙ КОЛБЭК
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -98,13 +100,14 @@ class MessagesAdapter(
         view.animate().alpha(0f).setDuration(300).withEndAction { view.visibility = View.GONE }.start()
     }
 
-    // 1. Simple message (Теперь обрабатывает и модерацию, и точки для друзей)
+    // 1. Simple message
     inner class SimpleMsgViewHolder(private val binding: ItemMessageBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SimpleMessageItem) {
             val msg = item.message
             binding.ivMessageIcon.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
-            // ✅ ОБРАБОТКА РАЗНЫХ ТИПОВ СООБЩЕНИЙ
+            binding.btnViewSpotDetails.isVisible = false
+
             when (msg.type) {
                 MessageTypeV2.FRIEND_ACCEPTED -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
@@ -118,11 +121,21 @@ class MessagesAdapter(
                     binding.tvSenderName.text = "Модератор"
                     binding.tvMessageAction.text = msg.contentText ?: "Ваша точка отклонена."
                 }
-                // ✅ НОВЫЙ ТИП: Точка для друзей
                 MessageTypeV2.SPOT_FRIEND_CREATED -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
-                    // Берем готовый текст: "Семенчик создал точку для друзей: "Название""
                     binding.tvMessageAction.text = msg.contentText ?: "Создана новая точка для друзей"
+
+                    val spotId = msg.relatedSpotId
+                    if (!spotId.isNullOrBlank()) {
+                        binding.btnViewSpotDetails.isVisible = true
+                        binding.btnViewSpotDetails.setOnClickListener {
+                            if (!msg.isRead) {
+                                fadeOutView(binding.viewUnreadIndicator)
+                                onMarkAsRead?.invoke(item)
+                            }
+                            onOpenSpotDetails?.invoke(spotId, null) // ✅ Передаем null для highlightCommentId
+                        }
+                    }
                 }
                 else -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
@@ -132,7 +145,6 @@ class MessagesAdapter(
 
             binding.tvMessageTime.text = getTimeAgo(msg.createdAt)
 
-            // ✅ СИНИЙ ИНДИКАТОР (работает для всех)
             binding.viewUnreadIndicator.apply {
                 alpha = 1f
                 visibility = if (msg.isRead) View.GONE else View.VISIBLE
@@ -162,7 +174,7 @@ class MessagesAdapter(
         }
     }
 
-    // 3. Мой якорь (ON_FISHING, REQUEST_SPOT)
+    // 3. Мой якорь
     inner class AnchorGroupViewHolder(private val binding: ItemAnchorSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorGroupItem) {
             val anchor = item.anchor
@@ -224,7 +236,7 @@ class MessagesAdapter(
         }
     }
 
-    // 5. Чужой якорь (уведомление другу)
+    // 5. Чужой якорь
     inner class IncomingSignalViewHolder(private val binding: ItemOnFishingSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorNotificationItem) {
             val msg = item.message
@@ -297,6 +309,8 @@ class MessagesAdapter(
             binding.tvMessageAction.text = "Посмотреть ответ"
             binding.tvMessageTime.text = getTimeAgo(notif.createdAt)
 
+            binding.btnViewSpotDetails.isVisible = false
+
             binding.viewUnreadIndicator.apply {
                 alpha = 1f
                 visibility = if (notif.isRead) View.GONE else View.VISIBLE
@@ -320,10 +334,14 @@ class MessagesAdapter(
 
             val actionText = when (msg.type) {
                 MessageTypeV2.COMMENT_ON_SPOT -> "прокомментировал(а) вашу точку"
-                MessageTypeV2.REPLY_TO_COMMENT -> "ответил(а) на ваш комментарий"
+                MessageTypeV2.REPLY_TO_COMMENT -> "ответил(а) на комментарий к точке"
                 else -> ""
             }
-            binding.tvCommentHeader.text = "${msg.senderName.ifEmpty { "Рыбак" }} $actionText"
+
+            val spotTitle = msg.relatedSpotTitle
+            val titleSuffix = if (!spotTitle.isNullOrBlank()) " — «$spotTitle»" else ""
+
+            binding.tvCommentHeader.text = "${msg.senderName.ifEmpty { "Рыбак" }} $actionText$titleSuffix"
             binding.tvCommentTime.text = getTimeAgo(msg.createdAt)
 
             if (!msg.contentText.isNullOrEmpty()) {
@@ -338,7 +356,8 @@ class MessagesAdapter(
                 visibility = if (msg.isRead) View.GONE else View.VISIBLE
             }
 
-            binding.root.setOnClickListener {
+            // ✅ КЛИК ПО КНОПКЕ (ПЕРЕДАЕМ highlightCommentId)
+            binding.btnViewSpotDetails.setOnClickListener {
                 if (!msg.isRead) {
                     fadeOutView(binding.viewUnreadIndicator)
                     onMarkAsRead?.invoke(item)
@@ -346,20 +365,15 @@ class MessagesAdapter(
 
                 val spotId = msg.relatedSpotId
                 if (!spotId.isNullOrBlank()) {
-                    try {
-                        val navController = findNavController(binding.root)
-                        val highlightCommentId = msg.highlightCommentId
-                        val bundle = Bundle().apply {
-                            putString("document_id", spotId)
-                            putInt("source_tab", R.id.mainTabsFragment)
-                            highlightCommentId?.let { putString("highlight_comment_id", it) }
-                        }
-                        navController.navigate(R.id.spotDetailsFragment, bundle, NavOptions.Builder().setPopUpTo(R.id.mainTabsFragment, inclusive = false).build())
-                    } catch (e: Exception) {
-                        Toast.makeText(binding.root.context, "Не удалось открыть точку", Toast.LENGTH_SHORT).show()
-                    }
+                    onOpenSpotDetails?.invoke(spotId, msg.highlightCommentId)
+                } else {
+                    Toast.makeText(binding.root.context, "Не удалось открыть точку", Toast.LENGTH_SHORT).show()
                 }
             }
+
+            // Убираем клик с корня, чтобы не было двойных переходов
+            binding.root.setOnClickListener(null)
+            binding.root.isClickable = false
         }
     }
 

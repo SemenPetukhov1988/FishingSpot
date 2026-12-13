@@ -46,7 +46,6 @@ class MessagesRepository(private val context: Context) {
     suspend fun getFeedItems(userId: String): Result<List<FeedItem>> = withContext(Dispatchers.IO) {
         Log.d(TAG, "▶️ [getFeedItems] START. userId='$userId'")
         try {
-            // 1. Загружаем мои якоря
             val anchorsResp = AppwriteManager.databases.listDocuments(
                 DB_ID, ANCHORS_COL_ID,
                 listOf(Query.equal("userId", userId), Query.orderDesc("createdAt"), Query.limit(100))
@@ -55,7 +54,6 @@ class MessagesRepository(private val context: Context) {
             val myAnchorIds = myAnchors.map { it.id }
             Log.d(TAG, "📥 Моих якорей: ${myAnchors.size}")
 
-            // 2. Загружаем все входящие уведомления
             val messagesResp = AppwriteManager.databases.listDocuments(
                 DB_ID, MESSAGES_COL_ID,
                 listOf(Query.equal("recipientId", userId), Query.orderDesc("createdAt"), Query.limit(100))
@@ -74,12 +72,12 @@ class MessagesRepository(private val context: Context) {
                     createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L,
                     relatedSpotId = d["relatedSpotId"] as? String,
                     highlightCommentId = d["highlightCommentId"] as? String,
-                    contentText = d["contentText"] as? String // ✅ ЧИТАЕМ ТЕКСТ
+                    contentText = d["contentText"] as? String,
+                    relatedSpotTitle = d["relatedSpotTitle"] as? String // ✅ ЧИТАЕМ НОВОЕ ПОЛЕ
                 )
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")
 
-            // 3. Загружаем ответы на МОИ якоря
             val repliesByAnchor = mutableMapOf<String, List<AnchorReply>>()
             if (myAnchorIds.isNotEmpty()) {
                 val repliesResp = AppwriteManager.databases.listDocuments(
@@ -112,7 +110,6 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
-            // 4. Загружаем якоря ДРУЗЕЙ (только для уведомлений об якорях)
             val friendAnchorIds = userMessages
                 .filter { it.anchorId.isNotEmpty() && it.anchorId !in myAnchorIds }
                 .filter { it.type in setOf(MessageTypeV2.ANCHOR_ON_FISHING, MessageTypeV2.ANCHOR_GOING_FISHING, MessageTypeV2.SPOT_REQUEST) }
@@ -132,7 +129,6 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
-            // 5. Формируем итоговую ленту
             val feedItems = mutableListOf<FeedItem>()
 
             for (anchor in myAnchors) {
@@ -164,7 +160,6 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
-            // 6. Предзагрузка аватарок
             try {
                 val senderIds = feedItems.mapNotNull {
                     when (it) {
@@ -183,7 +178,6 @@ class MessagesRepository(private val context: Context) {
                 Log.w(TAG, "⚠️ Не удалось предзагрузить аватарки: ${e.message}")
             }
 
-            // ✅ СОРТИРОВКА
             val sortedItems = feedItems.sortedWith(
                 compareByDescending<FeedItem> { item ->
                     when (item) {

@@ -14,6 +14,8 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavOptions
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -189,6 +191,24 @@ class MessagesFragment : Fragment() {
                     is AnchorNotificationItem -> messagesViewModel.markMessageAsRead(item.message.id)
                     is AnchorReplyNotificationItem -> messagesViewModel.markMessageAsRead(item.notification.id)
                     else -> {}
+                }
+            },
+            // ✅ ДОБАВЛЕН НОВЫЙ КОЛБЭК ДЛЯ ОТКРЫТИЯ ДЕТАЛЕЙ
+            // ✅ ОБНОВЛЕННЫЙ КОЛБЭК (принимает highlightCommentId)
+            onOpenSpotDetails = { spotId, highlightCommentId ->
+                try {
+                    val bundle = Bundle().apply {
+                        putString("document_id", spotId)
+                        putInt("source_tab", R.id.mainTabsFragment)
+                        highlightCommentId?.let { putString("highlight_comment_id", it) } // ✅ Подсветка
+                    }
+                    findNavController().navigate(
+                        R.id.spotDetailsFragment,
+                        bundle,
+                        NavOptions.Builder().setPopUpTo(R.id.mainTabsFragment, inclusive = false).build()
+                    )
+                } catch (e: Exception) {
+                    Toast.makeText(requireContext(), "Не удалось открыть детали точки", Toast.LENGTH_SHORT).show()
                 }
             }
         )
