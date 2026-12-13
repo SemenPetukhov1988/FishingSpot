@@ -42,9 +42,13 @@ enum class MessageTypeV2(val value: String) {
     ANCHOR_REPLY("ANCHOR_REPLY"),
     SYSTEM("SYSTEM"),
 
-    // ✅ НОВЫЕ ТИПЫ ДЛЯ КОММЕНТАРИЕВ
+    // ✅ ТИПЫ ДЛЯ КОММЕНТАРИЕВ
     COMMENT_ON_SPOT("COMMENT_ON_SPOT"),
-    REPLY_TO_COMMENT("REPLY_TO_COMMENT");
+    REPLY_TO_COMMENT("REPLY_TO_COMMENT"),
+
+    // ✅ НОВЫЕ ТИПЫ ДЛЯ МОДЕРАЦИИ ТОЧЕК
+    SPOT_APPROVED("SPOT_APPROVED"),
+    SPOT_REJECTED("SPOT_REJECTED");
 
     companion object {
         fun fromString(value: String): MessageTypeV2 {

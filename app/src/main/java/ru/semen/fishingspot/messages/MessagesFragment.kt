@@ -52,6 +52,9 @@ class MessagesFragment : Fragment() {
     private var tabIncomingBadge: TextView? = null
     private var tabOutgoingBadge: TextView? = null
 
+    // ✅ ФЛАГ: нужно ли прокрутить в начало после обновления
+    private var scrollToTopOnNextUpdate = false
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -77,7 +80,9 @@ class MessagesFragment : Fragment() {
             SignalTypeBottomSheet().show(childFragmentManager, "signal_type_sheet")
         }
 
+        // ✅ УСТАНАВЛИВАЕМ ФЛАГ ПРИ СВАЙПЕ
         binding.swipeRefresh.setOnRefreshListener {
+            scrollToTopOnNextUpdate = true
             messagesViewModel.refresh()
         }
     }
@@ -201,7 +206,6 @@ class MessagesFragment : Fragment() {
         })
     }
 
-    // ✅ ВЫНЕСЕННАЯ ЛОГИКА: Проверка видимых якорей и запуск таймера
     private fun checkVisibleAnchorsForRead() {
         val layoutManager = binding.rvMessages.layoutManager as? LinearLayoutManager ?: return
         val firstVisible = layoutManager.findFirstVisibleItemPosition()
@@ -278,8 +282,12 @@ class MessagesFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 messagesViewModel.getFilteredFeed().collectLatest { feedItems ->
                     adapter.submitList(feedItems) {
-                        // ✅ ПОСЛЕ ОБНОВЛЕНИЯ СПИСКА ПРОВЕРЯЕМ, ВИДНЫ ЛИ НЕПРОЧИТАННЫЕ ЯКОРЯ
-                        // (это спасает, если список короткий и скроллить некуда)
+                        // ✅ ПРОВЕРЯЕМ ФЛАГ: если был свайп — скроллим в начало
+                        if (scrollToTopOnNextUpdate) {
+                            binding.rvMessages.scrollToPosition(0)
+                            scrollToTopOnNextUpdate = false
+                        }
+                        // Проверка непрочитанных якорей (старая логика)
                         checkVisibleAnchorsForRead()
                     }
                     binding.layoutEmptyState.visibility = if (feedItems.isEmpty()) View.VISIBLE else View.GONE
@@ -321,6 +329,5 @@ class MessagesFragment : Fragment() {
     override fun onDestroyView() {
         handler.removeCallbacks(markReadRunnable)
         _binding = null
-        super.onDestroyView()
     }
 }

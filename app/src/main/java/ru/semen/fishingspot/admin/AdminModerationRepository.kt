@@ -10,6 +10,7 @@ class AdminModerationRepository(private val context: Context) {
 
     private val databaseId = "6ad5021a0029a2c88786"
     private val spotsCollectionId = "6ad524e3001c9a28c3e5"
+    private val messagesCollectionId = "6b0c502f0032b82ce158" // user_messages_v2
     private val TAG = "ADMIN_MODERATION"
 
     private fun toSpot(documentId: String, data: Map<String, Any?>): FishingSpot {
@@ -30,8 +31,6 @@ class AdminModerationRepository(private val context: Context) {
             createdAt = (data["createdAt"] as? Number)?.toLong() ?: 0L,
             postText = data["postText"] as? String ?: "",
             isApproved = data["isApproved"] as? Boolean ?: false,
-
-            // ✅ ДОБАВЛЕНЫ КООРДИНАТЫ АВТОРА
             authorLat = (data["authorLat"] as? Number)?.toDouble() ?: 0.0,
             authorLon = (data["authorLon"] as? Number)?.toDouble() ?: 0.0
         )
@@ -59,6 +58,18 @@ class AdminModerationRepository(private val context: Context) {
 
     suspend fun approveSpot(documentId: String): Result<Unit> {
         return try {
+            Log.d(TAG, "Попытка одобрить точку: $documentId")
+
+            // 1. Получаем данные точки
+            val spotDoc = AppwriteManager.databases.getDocument(
+                databaseId = databaseId,
+                collectionId = spotsCollectionId,
+                documentId = documentId
+            )
+            val authorId = spotDoc.data["authorId"] as? String ?: ""
+            val spotName = spotDoc.data["name"] as? String ?: "Без названия"
+
+            // 2. Обновляем статус точки
             AppwriteManager.databases.updateDocument(
                 databaseId = databaseId,
                 collectionId = spotsCollectionId,
@@ -66,21 +77,86 @@ class AdminModerationRepository(private val context: Context) {
                 data = mapOf("isApproved" to true)
             )
             Log.d(TAG, "✅ Точка $documentId одобрена")
+
+            // 3. Отправляем уведомление автору
+            if (authorId.isNotEmpty()) {
+                try {
+                    val notificationData = mapOf(
+                        "senderId" to "admin",
+                        "senderName" to "Модератор",
+                        "recipientId" to authorId,
+                        "type" to "SPOT_APPROVED",
+                        "contentText" to "Ваша точка \"$spotName\" успешно прошла модерацию и опубликована на карте!",
+                        "relatedSpotId" to documentId,
+                        "anchorId" to "", // ✅ ДОБАВЛЕНО (обязательное поле)
+                        "isRead" to false,
+                        "createdAt" to System.currentTimeMillis()
+                    )
+
+                    AppwriteManager.databases.createDocument(
+                        databaseId = databaseId,
+                        collectionId = messagesCollectionId,
+                        documentId = io.appwrite.ID.unique(),
+                        data = notificationData
+                    )
+                    Log.d(TAG, "📩 Уведомление об одобрении отправлено автору $authorId")
+                } catch (e: Exception) {
+                    Log.e(TAG, "❌ Ошибка отправки уведомления об одобрении: ${e.message}", e)
+                    if (e is io.appwrite.exceptions.AppwriteException) {
+                        Log.e(TAG, "   code=${e.code}, type=${e.type}, response=${e.response}")
+                    }
+                }
+            }
+
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "❌ Ошибка одобрения", e)
+            Log.e(TAG, "❌ Ошибка одобрения точки $documentId: ${e.message}", e)
             Result.failure(e)
         }
     }
 
-    suspend fun rejectSpot(documentId: String): Result<Unit> {
+    suspend fun rejectSpot(documentId: String, reason: String): Result<Unit> {
         return try {
-            AppwriteManager.databases.deleteDocument(
+            val spotDoc = AppwriteManager.databases.getDocument(
                 databaseId = databaseId,
                 collectionId = spotsCollectionId,
                 documentId = documentId
             )
-            Log.d(TAG, "🗑️ Точка $documentId отклонена и удалена")
+            val authorId = spotDoc.data["authorId"] as? String ?: ""
+            val spotName = spotDoc.data["name"] as? String ?: "Без названия"
+
+            if (authorId.isNotEmpty()) {
+                AppwriteManager.databases.updateDocument(
+                    databaseId = databaseId,
+                    collectionId = spotsCollectionId,
+                    documentId = documentId,
+                    data = mapOf(
+                        "visibility" to "private",
+                        "isPublicOnMap" to false
+                    )
+                )
+
+                val notificationData = mapOf(
+                    "senderId" to "admin",
+                    "senderName" to "Модератор",
+                    "recipientId" to authorId,
+                    "type" to "SPOT_REJECTED",
+                    "contentText" to "Ваша точка \"$spotName\" отклонена. Причина: $reason",
+                    "relatedSpotId" to documentId,
+                    "anchorId" to "", // ✅ ДОБАВЛЕНО (обязательное поле)
+                    "isRead" to false,
+                    "createdAt" to System.currentTimeMillis()
+                )
+
+                AppwriteManager.databases.createDocument(
+                    databaseId = databaseId,
+                    collectionId = messagesCollectionId,
+                    documentId = io.appwrite.ID.unique(),
+                    data = notificationData
+                )
+                Log.d(TAG, "📩 Уведомление об отклонении отправлено автору $authorId")
+            }
+
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "❌ Ошибка отклонения", e)

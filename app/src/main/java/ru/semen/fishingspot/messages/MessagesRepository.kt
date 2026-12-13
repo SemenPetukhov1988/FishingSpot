@@ -73,7 +73,8 @@ class MessagesRepository(private val context: Context) {
                     isRead = d["isRead"] as? Boolean ?: false,
                     createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L,
                     relatedSpotId = d["relatedSpotId"] as? String,
-                    highlightCommentId = d["highlightCommentId"] as? String
+                    highlightCommentId = d["highlightCommentId"] as? String,
+                    contentText = d["contentText"] as? String // ✅ ЧИТАЕМ ТЕКСТ
                 )
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")
@@ -364,7 +365,6 @@ class MessagesRepository(private val context: Context) {
         }
     }
 
-    // ✅ ДОБАВЛЕНЫ ЛОГИ ДЛЯ ОТСЛЕЖИВАНИЯ ANCHOROWNERID
     suspend fun sendReply(
         userId: String,
         userName: String,
@@ -377,7 +377,6 @@ class MessagesRepository(private val context: Context) {
         recSpotLon: Double = 0.0
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // ✅ ЛОГ 1: Проверяем, что приходит из ViewModel
             Log.d("REPLY_DEBUG", "📥 [sendReply] Получен anchorOwnerId: '$anchorOwnerId' для якоря: '$anchorId'")
 
             if (anchorOwnerId.isEmpty()) {

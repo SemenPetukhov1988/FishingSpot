@@ -67,11 +67,9 @@ class AdminModerationFragment : Fragment() {
 
     // ✅ ОБНОВЛЕННЫЙ ДИАЛОГ ОТКЛОНЕНИЯ
     private fun showRejectDialog(spot: FishingSpot) {
-        // Создаем и показываем шторку
         val bottomSheet = RejectReasonBottomSheet { reason ->
-            // Этот код выполнится, когда пользователь нажмет "Отклонить" в шторке
-            // Пока просто удаляем точку. Позже добавим отправку reason.
-            viewModel.rejectSpot(spot.documentId)
+            // ✅ Передаем и spotId, и reason
+            viewModel.rejectSpot(spot.documentId, reason)
             Toast.makeText(requireContext(), "Отклонено: $reason", Toast.LENGTH_SHORT).show()
         }
         bottomSheet.show(childFragmentManager, "RejectReasonBottomSheet")

@@ -59,15 +59,15 @@ class AdminModerationViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    fun rejectSpot(spotId: String) {
+    fun rejectSpot(spotId: String, reason: String) {
         viewModelScope.launch {
             _isLoading.value = true
-            val result = repository.rejectSpot(spotId)
+            val result = repository.rejectSpot(spotId, reason) // ✅ Теперь с причиной
             _isLoading.value = false
 
             result.onSuccess {
                 _message.value = "Точка отклонена 🗑️"
-                loadPendingSpots() // Обновляем список
+                loadPendingSpots()
             }.onFailure { error ->
                 _message.value = "Ошибка удаления: ${error.message}"
             }

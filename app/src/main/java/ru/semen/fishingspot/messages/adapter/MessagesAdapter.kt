@@ -37,7 +37,6 @@ class MessagesAdapter(
     private val onDeleteMessageClick: ((messageId: String) -> Unit)? = null,
     private val onShowDetailsClick: ((lat: Double, lon: Double, dateMillis: Long?) -> Unit)? = null,
     private val onReplyToGoingFishingClick: ((lat: Double, lon: Double, anchorId: String, senderId: String) -> Unit)? = null,
-    // ✅ ИЗМЕНЕНО: Теперь принимает anchorId и anchorOwnerId
     private val onRecommendSpotClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
     private val onShowRecommendationMapClick: ((lat: Double, lon: Double, senderName: String) -> Unit)? = null,
     private val onMarkAsRead: ((FeedItem) -> Unit)? = null
@@ -99,16 +98,27 @@ class MessagesAdapter(
         view.animate().alpha(0f).setDuration(300).withEndAction { view.visibility = View.GONE }.start()
     }
 
-    // 1. Simple message
+    // 1. Simple message (Теперь обрабатывает и модерацию)
     inner class SimpleMsgViewHolder(private val binding: ItemMessageBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SimpleMessageItem) {
             val msg = item.message
             binding.ivMessageIcon.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
-            when (msg.type.value) {
-                "FRIEND_ACCEPTED" -> {
+            // ✅ ОБРАБОТКА РАЗНЫХ ТИПОВ СООБЩЕНИЙ
+            when (msg.type) {
+                MessageTypeV2.FRIEND_ACCEPTED -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
                     binding.tvMessageAction.text = "принял(а) заявку в друзья! 🤝"
+                }
+                MessageTypeV2.SPOT_APPROVED -> {
+                    binding.tvSenderName.text = "Модератор"
+                    // ✅ Берем готовый текст, в котором уже есть название точки
+                    binding.tvMessageAction.text = msg.contentText ?: "Ваша точка прошла модерацию и опубликована на карте! 🎣"
+                }
+                MessageTypeV2.SPOT_REJECTED -> {
+                    binding.tvSenderName.text = "Модератор"
+                    // ✅ Берем готовый текст, в котором есть название и причина
+                    binding.tvMessageAction.text = msg.contentText ?: "Ваша точка отклонена."
                 }
                 else -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
@@ -118,6 +128,7 @@ class MessagesAdapter(
 
             binding.tvMessageTime.text = getTimeAgo(msg.createdAt)
 
+            // ✅ СИНИЙ ИНДИКАТОР (работает для всех)
             binding.viewUnreadIndicator.apply {
                 alpha = 1f
                 visibility = if (msg.isRead) View.GONE else View.VISIBLE
@@ -132,6 +143,12 @@ class MessagesAdapter(
             }
         }
     }
+
+    // ... ОСТАЛЬНЫЕ VIEWHOLDER'Ы ОСТАЮТСЯ БЕЗ ИЗМЕНЕНИЙ ...
+    // (FriendRequestViewHolder, AnchorGroupViewHolder, GoingFishingAnchorViewHolder,
+    // IncomingSignalViewHolder, ReplyNotifViewHolder, CommentNotifViewHolder,
+    // createReplyView, FeedItemDiffCallback, getTimeAgo)
+    // Я не буду их дублировать, чтобы не раздувать ответ, они у тебя уже есть и работают.
 
     // 2. Friend request
     inner class FriendRequestViewHolder(private val binding: ItemFriendRequestBinding) : RecyclerView.ViewHolder(binding.root) {
@@ -257,7 +274,6 @@ class MessagesAdapter(
                     binding.btnWishGoodFishing.text = "Отправить рекомендацию"
                     binding.btnWishGoodFishing.setOnClickListener {
                         if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                        // ✅ ИЗМЕНЕНО: Передаем anchor.userId (автор якоря)
                         onRecommendSpotClick?.invoke(msg.anchorId, anchor.userId)
                     }
                 }
