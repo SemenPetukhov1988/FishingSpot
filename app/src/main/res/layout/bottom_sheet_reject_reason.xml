@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Причина отклонения"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:textColor="#222222"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Выберите готовую причину или введите свою:"
+        android:textSize="14sp"
+        android:textColor="#818C99"
+        android:layout_marginBottom="12dp" />
+
+    <!-- Выбор причины (RadioButton) -->
+    <RadioGroup
+        android:id="@+id/radioGroupReasons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <RadioButton
+            android:id="@+id/rbNotFishing"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Точка сделана не на рыбалке"
+            android:textSize="16sp"
+            android:paddingVertical="8dp" />
+
+        <RadioButton
+            android:id="@+id/rbNotFishingPhoto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Фото не рыболовной тематики"
+            android:textSize="16sp"
+            android:paddingVertical="8dp" />
+
+        <RadioButton
+            android:id="@+id/rbOther"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Другое (ввести свой текст)"
+            android:textSize="16sp"
+            android:paddingVertical="8dp" />
+    </RadioGroup>
+
+    <!-- Поле для своего текста -->
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/layoutCustomReason"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        android:visibility="gone">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etCustomReason"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Введите причину..."
+            android:minLines="2" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- ✅ Кнопка с красным фоном и белым текстом -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnConfirmReject"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Отклонить точку"
+        android:textColor="#FFFFFF"
+        app:backgroundTint="#D32F2F"
+        app:cornerRadius="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp" />
+
+</LinearLayout>

@@ -15,12 +15,14 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.findNavController
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CircleCrop
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
+import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
@@ -162,6 +164,20 @@ class MyMapFragment : Fragment() {
             if (updatedUserId == currentUserId) {
                 Log.d("MAP_AVATAR", "🔄 Получен сигнал обновления кэша")
                 updateProfileAvatarUI()
+            }
+        }
+
+        // ✅ ПРОВЕРКА НА АДМИНА И КЛИК
+        viewLifecycleOwner.lifecycleScope.launch {
+            val isAdmin = UserSessionManager.isAdmin()
+            Log.d("ADMIN_CHECK", "Пользователь админ? $isAdmin")
+
+            binding.fabAdminPanel.visibility = if (isAdmin) View.VISIBLE else View.GONE
+
+            binding.fabAdminPanel.setOnClickListener {
+                Log.d("ADMIN_CHECK", "Переход в админку")
+                // Переходим на фрагмент админки (используем action из навигации)
+                requireActivity().findNavController(R.id.fragmentContainer).navigate(R.id.action_map_to_adminModeration)
             }
         }
     }
@@ -307,12 +323,10 @@ class MyMapFragment : Fragment() {
         }
     }
 
-    // ✅ НОВЫЙ МЕТОД ОТРИСОВКИ С КЛАСТЕРИЗАЦИЕЙ
     private fun drawMarkers(spots: List<FishingSpot>) {
         if (_binding == null) return
         val mapView = binding.mapView
 
-        // Удаляем старые оверлеи (и старый кастомный, и стандартные маркеры)
         mapView.overlays.removeAll { it is ClusteredMarkerOverlay }
 
         val icon = ContextCompat.getDrawable(requireContext(), R.drawable.metka4567)
@@ -322,7 +336,6 @@ class MyMapFragment : Fragment() {
             spots = spots,
             singleIcon = icon,
             onSingleClick = { spot ->
-                // Клик по одиночному маркеру
                 Log.d(TAG, "Клик по точке: ${spot.documentId}")
                 returnLat = spot.latitude
                 returnLon = spot.longitude
@@ -336,7 +349,6 @@ class MyMapFragment : Fragment() {
                 findNavController().navigate(R.id.action_map_to_details, detailsBundle)
             },
             onClusterClick = { clusteredSpots ->
-                // Клик по кластеру (несколько точек)
                 Log.d(TAG, "Клик по кластеру: ${clusteredSpots.size} точек")
                 showClusterBottomSheet(clusteredSpots)
             }
@@ -346,7 +358,6 @@ class MyMapFragment : Fragment() {
         mapView.invalidate()
     }
 
-    // ✅ ДИАЛОГ ДЛЯ ВЫБОРА ТОЧКИ ИЗ КЛАСТЕРА
     private fun showClusterBottomSheet(spots: List<FishingSpot>) {
         val names = spots.map { it.name }.toTypedArray()
         AlertDialog.Builder(requireContext())

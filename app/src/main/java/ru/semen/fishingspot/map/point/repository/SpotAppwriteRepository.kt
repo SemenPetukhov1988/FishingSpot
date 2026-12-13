@@ -21,12 +21,8 @@ class SpotAppwriteRepository(private val context: Context) {
     private fun asDouble(value: Any?): Double = (value as? Number)?.toDouble() ?: 0.0
     private fun asLong(value: Any?): Long = (value as? Number)?.toLong() ?: 0L
 
-    // ✅ ИСПРАВЛЕНИЕ: Добавлено чтение postText
     private fun toSpot(documentId: String, data: Map<String, Any?>): FishingSpot {
-        val rawPost = data["postText"]
-        Log.d("SPOT_REPO", "🔍 Маппинг $documentId: postText=$rawPost")
         return FishingSpot(
-
             documentId = documentId,
             latitude = asDouble(data["latitude"]),
             longitude = asDouble(data["longitude"]),
@@ -42,7 +38,10 @@ class SpotAppwriteRepository(private val context: Context) {
             visibility = data["visibility"] as? String ?: "private",
             isPublicOnMap = data["isPublicOnMap"] as? Boolean ?: false,
             createdAt = asLong(data["createdAt"]),
-            postText = data["postText"] as? String ?: ""
+            postText = data["postText"] as? String ?: "",
+            isApproved = data["isApproved"] as? Boolean ?: true,
+            authorLat = asDouble(data["authorLat"]), // ✅ Читаем координаты автора
+            authorLon = asDouble(data["authorLon"])  // ✅ Читаем координаты автора
         )
     }
 
@@ -53,6 +52,7 @@ class SpotAppwriteRepository(private val context: Context) {
                 collectionId = spotsCollectionId,
                 queries = listOf(
                     Query.Companion.equal("visibility", "public"),
+                    Query.Companion.equal("isApproved", true),
                     Query.Companion.limit(500)
                 )
             )
@@ -139,13 +139,16 @@ class SpotAppwriteRepository(private val context: Context) {
                 "catchWeight" to spot.catchWeight,
                 "fishType" to spot.fishType,
                 "photoUrl" to spot.photoUrl,
-                "postText" to spot.postText, // ✅ Тут уже было верно
+                "postText" to spot.postText,
                 "isVerified" to spot.isVerified,
                 "authorId" to spot.authorId,
                 "authorName" to spot.authorName,
                 "visibility" to spot.visibility,
                 "isPublicOnMap" to (spot.visibility == "public"),
-                "createdAt" to spot.createdAt
+                "createdAt" to spot.createdAt,
+                "isApproved" to spot.isApproved,
+                "authorLat" to spot.authorLat, // ✅ Передаем координаты автора
+                "authorLon" to spot.authorLon  // ✅ Передаем координаты автора
             )
 
             val permissions = mutableListOf(

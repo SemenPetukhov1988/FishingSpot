@@ -25,13 +25,16 @@
         <action
             android:id="@+id/action_map_to_details"
             app:destination="@id/spotDetailsFragment" />
+        <!-- ✅ НОВОЕ ДЕЙСТВИЕ ДЛЯ ПЕРЕХОДА В АДМИНКУ -->
+        <action
+            android:id="@+id/action_map_to_adminModeration"
+            app:destination="@id/adminModerationFragment" />
     </fragment>
 
     <fragment
         android:id="@+id/sendFishingSignalFragment"
         android:name="ru.semen.fishingspot.messages.SendFishingSignalFragment"
         android:label="Выбор местоположения">
-
     </fragment>
 
     <fragment
@@ -73,5 +76,11 @@
         android:id="@+id/feedFragment"
         android:name="ru.semen.fishingspot.feed.FeedFragment"
         android:label="Лента точек" />
+
+    <!-- ✅ НОВЫЙ ФРАГМЕНТ АДМИНКИ -->
+    <fragment
+        android:id="@+id/adminModerationFragment"
+        android:name="ru.semen.fishingspot.admin.AdminModerationFragment"
+        android:label="Модерация точек" />
 
 </navigation>

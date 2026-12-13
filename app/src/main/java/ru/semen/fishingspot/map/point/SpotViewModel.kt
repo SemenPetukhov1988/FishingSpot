@@ -15,15 +15,11 @@ import ru.semen.fishingspot.map.point.repository.SpotAppwriteRepository
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.NetworkMonitor
 import ru.semen.fishingspot.utils.UserSessionManager
-import ru.semen.fishingspot.utils.water.AppDatabase
-import ru.semen.fishingspot.utils.water.WaterChecker
 
 class SpotViewModel(application: Application) : AndroidViewModel(application) {
 
     private val server = SpotAppwriteRepository(application)
     private val favorites = SavedSpotsRepository(application)
-    private val database = AppDatabase.Companion.getDatabase(application)
-    private val waterChecker = WaterChecker()
     private val networkMonitor = NetworkMonitor.Companion.getInstance(application)
     private val userId = UserSessionManager.getCurrentUserId(application) ?: ""
     private val userName = UserSessionManager.getCurrentNickname(application) ?: "Неизвестно"
@@ -32,7 +28,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
 
     enum class MapMode { MY_SPOTS, PUBLIC_SPOTS }
 
-    // ✅ Состояние экрана деталей: пока Loading — старый контент не рисуется
     sealed class DetailsState {
         object Loading : DetailsState()
         data class Content(val spot: FishingSpot) : DetailsState()
@@ -59,8 +54,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
     private val _detailsState = MutableLiveData<DetailsState>()
     val detailsState: LiveData<DetailsState> = _detailsState
 
-    // ⚠️ Старая LiveData оставлена для совместимости с другими экранами.
-    // Когда все экраны перейдут на detailsState — удалить.
     private val _currentSpotDetails = MutableLiveData<FishingSpot?>()
     val currentSpotDetails: LiveData<FishingSpot?> = _currentSpotDetails
 
@@ -139,7 +132,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ✅ ГЛАВНАЯ ПРАВКА: мгновенный сброс старых данных + защита от гонки
     fun loadSpotDetails(documentId: String) {
         viewModelScope.launch {
             if (documentId.isBlank()) {
@@ -149,15 +141,13 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
 
             requestedSpotId = documentId
 
-            // ✅ 1. МГНОВЕННЫЙ РЕНДЕР ИЗ КЭША (списков карты)
             val cached = (_mySpots.value ?: emptyList()).find { it.documentId == documentId }
                 ?: (_publicSpots.value ?: emptyList()).find { it.documentId == documentId }
 
             if (cached != null) {
-                // Первый кадр — сразу правильная точка, никакого спиннера
                 _detailsState.value = DetailsState.Content(cached)
                 _currentSpotDetails.value = cached
-                if (!hasNetwork()) return@launch   // оффлайн — кэш остаётся на экране
+                if (!hasNetwork()) return@launch
             } else {
                 if (!hasNetwork()) return@launch
                 _detailsState.value = DetailsState.Loading
@@ -176,7 +166,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     return@launch
                 }
-                // Защита от гонки: обновляем, только если пользователь всё ещё смотрит эту точку
                 if (requestedSpotId == documentId) {
                     _detailsState.value = DetailsState.Content(spot)
                     _currentSpotDetails.value = spot
@@ -187,7 +176,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                 _detailsState.value = DetailsState.Loading
                 _errorMessage.value = "Точка не найдена на сервере"
             }
-            // Если кэш был показан, а сервер моргнул — тихо оставляем кэш на экране
         }
     }
 
@@ -205,6 +193,7 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         _publicSpots.value = (_publicSpots.value ?: emptyList()).filter { it.documentId != documentId }
     }
 
+    // ✅ ДОБАВЛЕНЫ ПАРАМЕТРЫ authorLat И authorLon
     fun addFullSpot(
         lat: Double, lon: Double, name: String,
         description: String,
@@ -217,7 +206,10 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         isVerified: Boolean = false,
         createdAt: Long = System.currentTimeMillis(),
         authorId: String? = null,
-        authorName: String? = null
+        authorName: String? = null,
+        isApproved: Boolean = true,
+        authorLat: Double = 0.0, // ✅ Новый параметр
+        authorLon: Double = 0.0  // ✅ Новый параметр
     ) {
         viewModelScope.launch {
             if (!hasNetwork()) return@launch
@@ -233,7 +225,10 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                 catchWeight = weight, fishType = fishType,
                 photoPath = photoPath, photoUrl = photoUrl, isVerified = isVerified,
                 visibility = visibility, isPublicOnMap = visibility == "public",
-                createdAt = createdAt, authorId = finalAuthorId, authorName = finalAuthorName
+                createdAt = createdAt, authorId = finalAuthorId, authorName = finalAuthorName,
+                isApproved = isApproved,
+                authorLat = authorLat, // ✅ Передаем
+                authorLon = authorLon  // ✅ Передаем
             )
 
             val result = server.createSpot(spot)
@@ -325,10 +320,5 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                 _errorMessage.value = "Ошибка удаления из избранного: ${result.exceptionOrNull()?.message}"
             }
         }
-    }
-
-    suspend fun findNearbyWater(lat: Double, lon: Double): Boolean {
-        val candidates = database.waterBodyDao().getNearbyWaterBodies(lat, lon)
-        return waterChecker.isNearWater(lat, lon, candidates)
     }
 }

@@ -9,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -29,27 +28,21 @@ import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ImageUtils
 import ru.semen.fishingspot.utils.NetworkMonitor
 import ru.semen.fishingspot.map.point.SpotViewModel
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 class RefineLocationFragment : Fragment() {
 
     private var _binding: FragmentRefineLocationBinding? = null
     private val binding get() = _binding!!
 
-    // ✅ Данные точки (разделенные)
     private var spotName: String = ""
-    private var spotMetaInfo: String = ""   // Снасти, наживка, дата (для description)
-    private var spotPostText: String = ""   // Текст поста от пользователя (для postText)
+    private var spotMetaInfo: String = ""
+    private var spotPostText: String = ""
     private var spotWeight: Double = 0.0
     private var spotVisibility: String = "private"
     private var spotCreatedAt: Long = System.currentTimeMillis()
     private var fishType: String? = null
     private var photoPath: String? = null
 
-    // ✅ Данные автора
     private var authorName: String = "Рыбак"
     private var authorId: String = "unknown_user"
 
@@ -64,7 +57,6 @@ class RefineLocationFragment : Fragment() {
     private val DEFAULT_POINT = GeoPoint(64.5401, 40.5433)
     private val CITY_ZOOM = 15.0
     private val TARGET_ZOOM = 17.5
-    private val MAX_DISTANCE_METERS = 250.0
 
     private var locationOverlay: MyLocationNewOverlay? = null
 
@@ -77,16 +69,14 @@ class RefineLocationFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         networkMonitor = NetworkMonitor.Companion.getInstance(requireContext())
 
-        // ✅ ЧИТАЕМ РАЗДЕЛЕННЫЕ ДАННЫЕ ИЗ BUNDLE
         spotName = arguments?.getString("NAME") ?: "Без названия"
-        spotMetaInfo = arguments?.getString("META_INFO") ?: ""      // Было DESC
-        spotPostText = arguments?.getString("POST_TEXT") ?: ""      // Новое поле
+        spotMetaInfo = arguments?.getString("META_INFO") ?: ""
+        spotPostText = arguments?.getString("POST_TEXT") ?: ""
         spotWeight = arguments?.getDouble("WEIGHT") ?: 0.0
         spotVisibility = arguments?.getString("VISIBILITY") ?: "private"
         spotCreatedAt = arguments?.getLong("CREATED_AT") ?: System.currentTimeMillis()
         fishType = arguments?.getString("FISH_TYPE")
         photoPath = arguments?.getString("PHOTO_PATH")
-
         authorName = arguments?.getString("AUTHOR_NAME") ?: "Рыбак"
         authorId = arguments?.getString("AUTHOR_ID") ?: "unknown_user"
 
@@ -113,7 +103,13 @@ class RefineLocationFragment : Fragment() {
                 return@setOnClickListener
             }
 
-            checkWaterLocalAndSave(mapView.mapCenter)
+            // ✅ ПРОВЕРКА: Если GPS ещё не дал координаты, не сохраняем
+            if (locationOverlay?.myLocation == null) {
+                Toast.makeText(context, "⏳ Ожидание GPS... Попробуйте ещё раз через секунду", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            saveSpot(mapView.mapCenter)
         }
     }
 
@@ -182,100 +178,14 @@ class RefineLocationFragment : Fragment() {
         }
     }
 
-    private fun checkWaterLocalAndSave(point: IGeoPoint) {
+    private fun saveSpot(point: IGeoPoint) {
         lifecycleScope.launch {
             if (_binding == null) return@launch
 
-            val isOnline = networkMonitor.value == true
-            Log.d("DEBUG_REFINE", "🌐 Проверка сети: isOnline = $isOnline")
-
-            if (!isOnline) {
+            if (networkMonitor.value != true) {
                 Toast.makeText(requireContext(), "⚠️ Для создания точки требуется интернет", Toast.LENGTH_LONG).show()
-                binding.btnDone.isEnabled = true
-                binding.btnDone.text = "Готово"
                 return@launch
             }
-
-            binding.btnDone.isEnabled = false
-            binding.btnDone.text = "Проверка..."
-
-            if (spotVisibility != "public") {
-                saveSpot(point, isVerified = false)
-                return@launch
-            }
-
-            val isWaterInDb = spotViewModel.findNearbyWater(point.latitude, point.longitude)
-            val distance = if (lastUserLocation != null)
-                calculateDistance(lastUserLocation!!, point) else Double.MAX_VALUE
-
-            when {
-                isWaterInDb && distance < MAX_DISTANCE_METERS -> {
-                    Log.d(TAG, "[VERIFIED] Вода в БД + GPS совпал")
-                    saveSpot(point, isVerified = true)
-                }
-                !isWaterInDb && distance < MAX_DISTANCE_METERS -> {
-                    Log.w(TAG, "[SUSPICIOUS] GPS совпал, но воды нет в БД")
-                    showSuspiciousDialog(point)
-                }
-                else -> {
-                    Log.e(TAG, "[REJECTED] Рыбак далеко (${distance.toInt()} м)")
-                    showFarAwayDialog(point)
-                }
-            }
-
-            if (_binding != null) {
-                binding.btnDone.isEnabled = true
-                binding.btnDone.text = "Готово"
-            }
-        }
-    }
-
-    private fun showSuspiciousDialog(point: IGeoPoint) {
-        if (!isAdded || _binding == null) return
-        AlertDialog.Builder(requireContext())
-            .setTitle("⚠️ Водоем не найден в базе")
-            .setMessage("Рядом с вами нет зарегистрированного водоема. Точка будет добавлена со статусом «Сомнительная».")
-            .setPositiveButton("Сохранить как сомнительную") { dialog, _ ->
-                dialog.dismiss()
-                if (isAdded && _binding != null) saveSpot(point, isVerified = false)
-            }
-            .setNegativeButton("Отмена") { dialog, _ ->
-                dialog.dismiss()
-                if (_binding != null) {
-                    binding.btnDone.isEnabled = true
-                    binding.btnDone.text = "Готово"
-                }
-            }
-            .setCancelable(false)
-            .create()
-            .show()
-    }
-
-    private fun showFarAwayDialog(point: IGeoPoint) {
-        if (!isAdded || _binding == null) return
-        AlertDialog.Builder(requireContext())
-            .setTitle("Вы слишком далеко!")
-            .setMessage("Расстояние > 250м. Сохранить как ЛИЧНУЮ точку?")
-            .setPositiveButton("Сохранить как личную") { d, _ ->
-                d.dismiss()
-                if (isAdded && _binding != null) {
-                    spotVisibility = "private"
-                    saveSpot(point, isVerified = false)
-                }
-            }
-            .setNegativeButton("Отмена") { d, _ ->
-                d.dismiss()
-                if (_binding != null) {
-                    binding.btnDone.isEnabled = true
-                    binding.btnDone.text = "Готово"
-                }
-            }
-            .create().show()
-    }
-
-    private fun saveSpot(point: IGeoPoint, isVerified: Boolean) {
-        lifecycleScope.launch {
-            if (_binding == null) return@launch
 
             binding.btnDone.isEnabled = false
             binding.btnDone.text = "Загрузка фото..."
@@ -299,14 +209,11 @@ class RefineLocationFragment : Fragment() {
                             file = inputFile
                         )
 
-                        Log.d("REFINE_DEBUG", "✅ Файл создан. File ID: ${file.id}")
-
                         val serverIp = "153.76.168.237"
                         val bucketId = "6ada43f9003aa9f4d6a2"
                         val projectId = "6acfd94b00107a8657d8"
 
                         photoUrl = "http://$serverIp:8080/v1/storage/buckets/$bucketId/files/${file.id}/view?project=$projectId"
-                        Log.d("REFINE_DEBUG", "✅ URL: $photoUrl")
                     }
                 } catch (e: Exception) {
                     Log.e("REFINE_DEBUG", "❌ Ошибка загрузки фото", e)
@@ -316,22 +223,32 @@ class RefineLocationFragment : Fragment() {
 
             binding.btnDone.text = "Сохранение точки..."
 
-            // ✅ ПЕРЕДАЕМ РАЗДЕЛЕННЫЕ ДАННЫЕ В VIEWMODEL
+            val isApproved = spotVisibility != "public"
+
+            // ✅ БЕРЕМ КООРДИНАТЫ ИЗ OVERLAY НАПРЯМУЮ
+            val currentAuthorLat = locationOverlay?.myLocation?.latitude ?: 0.0
+            val currentAuthorLon = locationOverlay?.myLocation?.longitude ?: 0.0
+
+            Log.d("REFINE_DEBUG", "📤 Сохранение: точка (${point.latitude}, ${point.longitude}), автор ($currentAuthorLat, $currentAuthorLon)")
+
             spotViewModel.addFullSpot(
                 lat = point.latitude,
                 lon = point.longitude,
                 name = spotName,
-                description = spotMetaInfo,     // Мета-инфо (снасти/наживка) → в description
-                postText = spotPostText,        // Текст поста → в postText
+                description = spotMetaInfo,
+                postText = spotPostText,
                 weight = spotWeight,
                 visibility = spotVisibility,
                 photoPath = null,
                 photoUrl = photoUrl,
                 fishType = fishType,
-                isVerified = isVerified,
+                isVerified = false,
                 createdAt = spotCreatedAt,
                 authorId = authorId,
-                authorName = authorName
+                authorName = authorName,
+                isApproved = isApproved,
+                authorLat = currentAuthorLat,
+                authorLon = currentAuthorLon
             )
 
             navigateBack()
@@ -344,18 +261,6 @@ class RefineLocationFragment : Fragment() {
         } catch (e: Exception) {
             requireActivity().onBackPressedDispatcher.onBackPressed()
         }
-    }
-
-    private fun calculateDistance(p1: IGeoPoint, p2: IGeoPoint): Double {
-        val r = 6371000.0
-        val dLat = Math.toRadians(p2.latitude - p1.latitude)
-        val dLon = Math.toRadians(p2.longitude - p1.longitude)
-        val a = sin(dLat / 2) * sin(dLat / 2) + cos(Math.toRadians(p1.latitude)) * cos(
-            Math.toRadians(
-                p2.latitude
-            )
-        ) * sin(dLon / 2) * sin(dLon / 2)
-        return r * 2 * atan2(sqrt(a), sqrt(1 - a))
     }
 
     override fun onDestroyView() {

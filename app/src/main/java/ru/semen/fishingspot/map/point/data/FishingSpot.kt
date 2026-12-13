@@ -1,7 +1,7 @@
 package ru.semen.fishingspot.map.point.data
 
 data class FishingSpot(
-    val documentId: String,       // Единственный идентификатор из Appwrite
+    val documentId: String,
     val latitude: Double,
     val longitude: Double,
     val name: String,
@@ -17,5 +17,10 @@ data class FishingSpot(
     val visibility: String = "private",
     val isPublicOnMap: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val authorAvatarUrl: String? = null
+    val authorAvatarUrl: String? = null,
+    val isApproved: Boolean = true,
+
+    // ✅ НОВЫЕ ПОЛЯ: Координаты автора в момент создания
+    val authorLat: Double = 0.0,
+    val authorLon: Double = 0.0
 )
