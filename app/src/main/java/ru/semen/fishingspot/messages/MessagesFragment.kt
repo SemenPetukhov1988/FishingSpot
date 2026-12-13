@@ -327,6 +327,7 @@ class MessagesFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        super.onDestroyView()          // ✅ обязательно, первой строкой
         handler.removeCallbacks(markReadRunnable)
         _binding = null
     }

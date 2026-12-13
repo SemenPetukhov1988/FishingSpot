@@ -98,7 +98,7 @@ class MessagesAdapter(
         view.animate().alpha(0f).setDuration(300).withEndAction { view.visibility = View.GONE }.start()
     }
 
-    // 1. Simple message (Теперь обрабатывает и модерацию)
+    // 1. Simple message (Теперь обрабатывает и модерацию, и точки для друзей)
     inner class SimpleMsgViewHolder(private val binding: ItemMessageBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SimpleMessageItem) {
             val msg = item.message
@@ -112,13 +112,17 @@ class MessagesAdapter(
                 }
                 MessageTypeV2.SPOT_APPROVED -> {
                     binding.tvSenderName.text = "Модератор"
-                    // ✅ Берем готовый текст, в котором уже есть название точки
                     binding.tvMessageAction.text = msg.contentText ?: "Ваша точка прошла модерацию и опубликована на карте! 🎣"
                 }
                 MessageTypeV2.SPOT_REJECTED -> {
                     binding.tvSenderName.text = "Модератор"
-                    // ✅ Берем готовый текст, в котором есть название и причина
                     binding.tvMessageAction.text = msg.contentText ?: "Ваша точка отклонена."
+                }
+                // ✅ НОВЫЙ ТИП: Точка для друзей
+                MessageTypeV2.SPOT_FRIEND_CREATED -> {
+                    binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
+                    // Берем готовый текст: "Семенчик создал точку для друзей: "Название""
+                    binding.tvMessageAction.text = msg.contentText ?: "Создана новая точка для друзей"
                 }
                 else -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
@@ -143,12 +147,6 @@ class MessagesAdapter(
             }
         }
     }
-
-    // ... ОСТАЛЬНЫЕ VIEWHOLDER'Ы ОСТАЮТСЯ БЕЗ ИЗМЕНЕНИЙ ...
-    // (FriendRequestViewHolder, AnchorGroupViewHolder, GoingFishingAnchorViewHolder,
-    // IncomingSignalViewHolder, ReplyNotifViewHolder, CommentNotifViewHolder,
-    // createReplyView, FeedItemDiffCallback, getTimeAgo)
-    // Я не буду их дублировать, чтобы не раздувать ответ, они у тебя уже есть и работают.
 
     // 2. Friend request
     inner class FriendRequestViewHolder(private val binding: ItemFriendRequestBinding) : RecyclerView.ViewHolder(binding.root) {

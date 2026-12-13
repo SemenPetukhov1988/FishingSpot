@@ -193,7 +193,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         _publicSpots.value = (_publicSpots.value ?: emptyList()).filter { it.documentId != documentId }
     }
 
-    // ✅ ДОБАВЛЕНЫ ПАРАМЕТРЫ authorLat И authorLon
     fun addFullSpot(
         lat: Double, lon: Double, name: String,
         description: String,
@@ -208,8 +207,8 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         authorId: String? = null,
         authorName: String? = null,
         isApproved: Boolean = true,
-        authorLat: Double = 0.0, // ✅ Новый параметр
-        authorLon: Double = 0.0  // ✅ Новый параметр
+        authorLat: Double = 0.0,
+        authorLon: Double = 0.0
     ) {
         viewModelScope.launch {
             if (!hasNetwork()) return@launch
@@ -227,8 +226,8 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                 visibility = visibility, isPublicOnMap = visibility == "public",
                 createdAt = createdAt, authorId = finalAuthorId, authorName = finalAuthorName,
                 isApproved = isApproved,
-                authorLat = authorLat, // ✅ Передаем
-                authorLon = authorLon  // ✅ Передаем
+                authorLat = authorLat,
+                authorLon = authorLon
             )
 
             val result = server.createSpot(spot)
@@ -236,6 +235,18 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                 val created = result.getOrNull() ?: return@launch
                 upsertInLists(created)
                 _errorMessage.value = null
+
+                // ✅ РАССЫЛКА ДРУЗЬЯМ (если точка для друзей)
+                if (visibility == "friends") {
+                    server.notifyFriendsAboutNewSpot(
+                        authorId = finalAuthorId,
+                        authorName = finalAuthorName,
+                        spotId = created.documentId,
+                        spotName = created.name
+                    ).onFailure { e ->
+                        Log.e(TAG, "⚠️ Не удалось разослать уведомления друзьям: ${e.message}")
+                    }
+                }
             } else {
                 _errorMessage.value = "Ошибка сохранения: ${result.exceptionOrNull()?.message}"
             }

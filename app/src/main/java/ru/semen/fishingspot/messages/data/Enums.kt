@@ -48,7 +48,10 @@ enum class MessageTypeV2(val value: String) {
 
     // ✅ НОВЫЕ ТИПЫ ДЛЯ МОДЕРАЦИИ ТОЧЕК
     SPOT_APPROVED("SPOT_APPROVED"),
-    SPOT_REJECTED("SPOT_REJECTED");
+    SPOT_REJECTED("SPOT_REJECTED"),
+
+    // ✅ НОВЫЙ ТИП: Точка создана для друзей
+    SPOT_FRIEND_CREATED("SPOT_FRIEND_CREATED");
 
     companion object {
         fun fromString(value: String): MessageTypeV2 {
