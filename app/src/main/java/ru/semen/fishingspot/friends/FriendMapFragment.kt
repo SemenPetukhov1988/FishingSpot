@@ -124,12 +124,19 @@ class FriendMapFragment : Fragment() {
     private fun loadFriendSpots(friendId: String, friendName: String, mapView: MapView) {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
+                // ✅ НОВАЯ ЛОГИКА: Точки для друзей ИЛИ публичные одобренные точки
                 val result = AppwriteManager.databases.listDocuments(
                     databaseId = DB_ID,
                     collectionId = SPOTS_COL_ID,
                     queries = listOf(
                         Query.equal("authorId", friendId),
-                        Query.equal("visibility", "friends")
+                        Query.or(listOf(
+                            Query.equal("visibility", "friends"),
+                            Query.and(listOf(
+                                Query.equal("visibility", "public"),
+                                Query.equal("isApproved", true)
+                            ))
+                        ))
                     )
                 )
 
@@ -140,7 +147,7 @@ class FriendMapFragment : Fragment() {
                 if (spots.isEmpty()) {
                     Toast.makeText(
                         requireContext(),
-                        "У $friendName пока нет точек 🎣",
+                        "У $friendName пока нет доступных точек 🎣",
                         Toast.LENGTH_LONG
                     ).show()
                     if (needsRestore) {
@@ -165,7 +172,7 @@ class FriendMapFragment : Fragment() {
                     }
                 }
             } catch (e: Exception) {
-                Log.e("FRIEND_MAP", "Ошибка: ${e.message}")
+                Log.e("FRIEND_MAP", "Ошибка загрузки точек: ${e.message}")
                 _binding?.mapView?.let { map ->
                     if (needsRestore) {
                         map.post { if (needsRestore && _binding != null) applySavedCamera(map) }

@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import io.appwrite.Query
 import io.appwrite.models.RealtimeSubscription
@@ -22,8 +23,10 @@ import ru.semen.fishingspot.feed.FeedFragment
 import ru.semen.fishingspot.friends.FishermenFragment
 import ru.semen.fishingspot.map.MyMapFragment
 import ru.semen.fishingspot.messages.MessagesFragment
+import ru.semen.fishingspot.messages.NoInternetDialogFragment
 import ru.semen.fishingspot.map.point.SpotViewModel
 import ru.semen.fishingspot.utils.AppwriteManager
+import ru.semen.fishingspot.utils.NetworkMonitor
 import ru.semen.fishingspot.utils.UserSessionManager
 
 class MainTabsFragment : Fragment() {
@@ -42,6 +45,11 @@ class MainTabsFragment : Fragment() {
     private val REPLIES_COL_ID = "6b0c4f08003411920d3b"
     private val DB_ID = "6ad5021a0029a2c88786"
 
+    // ✅ Офлайн-режим
+    private lateinit var networkMonitor: NetworkMonitor
+    private var noInternetDialog: NoInternetDialogFragment? = null
+    private var noInternetObserver: Observer<Boolean>? = null
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentMainTabsBinding.inflate(inflater, container, false)
         return binding.root
@@ -49,6 +57,8 @@ class MainTabsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        networkMonitor = NetworkMonitor.getInstance(requireContext())
 
         binding.bottomNavigation.itemIconTintList = null
         binding.bottomNavigation.itemActiveIndicatorColor = ColorStateList.valueOf(Color.TRANSPARENT)
@@ -83,6 +93,40 @@ class MainTabsFragment : Fragment() {
         }
 
         startRealtimeBadge()
+
+        // ✅ Подписываемся на сеть и показываем диалог при необходимости
+        setupNetworkObserver()
+    }
+
+    // ============================================================================================
+    // ✅ ОФЛАЙН-РЕЖИМ: ДИАЛОГ «НЕТ ИНТЕРНЕТА»
+    // ============================================================================================
+
+    private fun setupNetworkObserver() {
+        noInternetObserver = Observer { isOnline ->
+            if (_binding == null) return@Observer
+            if (isOnline == true) {
+                // Сеть появилась — закрываем диалог, если он открыт
+                if (noInternetDialog?.isAdded == true) {
+                    noInternetDialog?.dismissAllowingStateLoss()
+                    noInternetDialog = null
+                }
+            } else {
+                // Сети нет — показываем диалог
+                showNoInternetDialogIfNeeded()
+            }
+        }
+        networkMonitor.observe(viewLifecycleOwner, noInternetObserver!!)
+    }
+
+    private fun showNoInternetDialogIfNeeded() {
+        if (_binding == null) return
+        if (noInternetDialog?.isAdded == true) return
+        if (parentFragmentManager.isStateSaved) return
+
+        noInternetDialog = NoInternetDialogFragment().also { dialog ->
+            dialog.show(parentFragmentManager, "NoInternetDialog")
+        }
     }
 
     private fun applyTab(tabId: Int) {
@@ -161,7 +205,6 @@ class MainTabsFragment : Fragment() {
                 return@subscribe
             }
 
-            // Проверяем сообщения
             val recipientId = data["recipientId"] as? String
             val isRead = data["isRead"] as? Boolean ?: true
             if (recipientId == userId && !isRead) {
@@ -170,7 +213,6 @@ class MainTabsFragment : Fragment() {
                 return@subscribe
             }
 
-            // Проверяем ответы на якоря
             val anchorOwnerId = data["anchorOwnerId"] as? String
             val replyIsRead = data["isRead"] as? Boolean ?: true
             if (anchorOwnerId == userId && !replyIsRead) {
@@ -179,7 +221,6 @@ class MainTabsFragment : Fragment() {
             }
         }
 
-        // Первичная проверка
         checkUnreadMessagesAndReplies(userId)
     }
 
@@ -187,7 +228,6 @@ class MainTabsFragment : Fragment() {
         Log.d(TAG, "🔍 Первичная проверка непрочитанных...")
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                // Проверяем сообщения
                 val messagesResult = withContext(Dispatchers.IO) {
                     AppwriteManager.databases.listDocuments(
                         databaseId = DB_ID,
@@ -201,7 +241,6 @@ class MainTabsFragment : Fragment() {
                 }
                 Log.d(TAG, "📊 Непрочитанных сообщений: ${messagesResult.documents.size}")
 
-                // Проверяем ответы (через anchorOwnerId)
                 val repliesResult = withContext(Dispatchers.IO) {
                     AppwriteManager.databases.listDocuments(
                         databaseId = DB_ID,
@@ -259,6 +298,13 @@ class MainTabsFragment : Fragment() {
         Log.d(TAG, "🔴 onDestroyView, отписываемся от Realtime")
         realtimeSubscription?.close()
         realtimeSubscription = null
+
+        // ✅ Снимаем наблюдателя и закрываем диалог
+        noInternetObserver?.let { networkMonitor.removeObserver(it) }
+        noInternetObserver = null
+        noInternetDialog?.dismissAllowingStateLoss()
+        noInternetDialog = null
+
         super.onDestroyView()
         _binding = null
     }

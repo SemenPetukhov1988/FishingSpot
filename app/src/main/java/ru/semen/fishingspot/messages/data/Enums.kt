@@ -52,7 +52,10 @@ enum class MessageTypeV2(val value: String) {
 
     // ✅ НОВЫЙ ТИП: Точка создана для друзей
     SPOT_FRIEND_CREATED("SPOT_FRIEND_CREATED"),
-    SPOT_BECAME_PUBLIC("SPOT_BECAME_PUBLIC") ;
+    SPOT_BECAME_PUBLIC("SPOT_BECAME_PUBLIC"),
+
+    // ✅ НОВЫЙ ТИП: Локальный черновик точки (не хранится на сервере)
+    DRAFT_SPOT("DRAFT_SPOT");
 
     companion object {
         fun fromString(value: String): MessageTypeV2 {

@@ -4,36 +4,59 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.LiveData
 
-class NetworkMonitor(context: Context) : LiveData<Boolean>(true) { // ✅ Инициализируем как true (оптимистично)
+class NetworkMonitor(context: Context) : LiveData<Boolean>(true) {
 
-    private val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val connectivityManager =
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val TAG = "NETWORK_MONITOR"
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Дебаунс для false: чтобы короткие переключения сетей не мигали
+    private val setFalseRunnable = Runnable {
+        Log.d(TAG, "❌ Подтверждённое отсутствие сети → postValue(false)")
+        postValue(false)
+    }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             Log.d(TAG, "✅ onAvailable: Сеть появилась!")
+            mainHandler.removeCallbacks(setFalseRunnable)
             postValue(true)
         }
 
         override fun onLost(network: Network) {
-            Log.d(TAG, "❌ onLost: Сеть пропала!")
-            postValue(false)
+            Log.d(TAG, "⚠️ onLost: Сеть пропала (проверим через 1.5 сек)")
+            // Не сразу false, а с задержкой — вдруг уже подключилась другая сеть
+            mainHandler.removeCallbacks(setFalseRunnable)
+            mainHandler.postDelayed(setFalseRunnable, 1500)
+        }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            Log.d(TAG, "🔄 onCapabilitiesChanged: hasInternet=$hasInternet")
+            if (hasInternet) {
+                mainHandler.removeCallbacks(setFalseRunnable)
+                postValue(true)
+            }
         }
     }
 
     override fun onActive() {
         super.onActive()
-        Log.d(TAG, "👂 onActive: Появился наблюдатель (Observer). Регистрируем callback.")
-        val networkRequest = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
-        connectivityManager.registerNetworkCallback(networkRequest, networkCallback)
+        Log.d(TAG, "👂 onActive: регистрируем default network callback")
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Ошибка регистрации callback: ${e.message}", e)
+        }
 
-        // Сразу проверяем текущий статус и принудительно обновляем значение
+        // Принудительно проверяем текущий статус
         val currentStatus = isNetworkAvailable()
         Log.d(TAG, "🔍 Первоначальная проверка сети: $currentStatus")
         value = currentStatus
@@ -41,24 +64,19 @@ class NetworkMonitor(context: Context) : LiveData<Boolean>(true) { // ✅ Ини
 
     override fun onInactive() {
         super.onInactive()
-        Log.d(TAG, "💤 onInactive: Наблюдателей нет. Отменяем регистрацию callback.")
-        connectivityManager.unregisterNetworkCallback(networkCallback)
+        Log.d(TAG, "💤 onInactive: отменяем callback")
+        mainHandler.removeCallbacks(setFalseRunnable)
+        try {
+            connectivityManager.unregisterNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+            Log.w(TAG, "⚠️ Ошибка отмены callback: ${e.message}")
+        }
     }
 
     private fun isNetworkAvailable(): Boolean {
-        val activeNetwork = connectivityManager.activeNetwork
-        if (activeNetwork == null) {
-            Log.d(TAG, "⚠️ activeNetwork == null")
-            return false
-        }
-        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork)
-        if (capabilities == null) {
-            Log.d(TAG, "⚠️ capabilities == null")
-            return false
-        }
-        val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        Log.d(TAG, "🌐 hasCapability(INTERNET): $hasInternet")
-        return hasInternet
+        val activeNetwork = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     companion object {

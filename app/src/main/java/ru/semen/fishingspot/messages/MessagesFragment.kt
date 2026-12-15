@@ -1,8 +1,10 @@
 package ru.semen.fishingspot.messages
 
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -20,10 +22,15 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
+import io.appwrite.ID
+import io.appwrite.models.InputFile
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.FragmentMessagesBinding
+import ru.semen.fishingspot.map.point.SpotViewModel
 import ru.semen.fishingspot.messages.adapter.MessagesAdapter
 import ru.semen.fishingspot.messages.data.AnchorGroupItem
 import ru.semen.fishingspot.messages.data.AnchorNotificationItem
@@ -34,13 +41,20 @@ import ru.semen.fishingspot.messages.notifikation.RecommendSpotMapDialog
 import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
 import ru.semen.fishingspot.messages.notifikation.SpotRecommendationMapDialog
 import ru.semen.fishingspot.messages.notifikation.gofishing.ViewSpotMapDialog
+import ru.semen.fishingspot.offline.util.DraftSpotStorage
+import ru.semen.fishingspot.utils.AppwriteManager
+import ru.semen.fishingspot.utils.ImageUtils
+import ru.semen.fishingspot.utils.NetworkMonitor
+import java.io.File
 
 class MessagesFragment : Fragment() {
 
     private var _binding: FragmentMessagesBinding? = null
     private val binding get() = _binding!!
     private val messagesViewModel: MessagesViewModel by activityViewModels()
+    private val spotViewModel: SpotViewModel by activityViewModels()
     private lateinit var adapter: MessagesAdapter
+    private lateinit var networkMonitor: NetworkMonitor
 
     private val handler = Handler(Looper.getMainLooper())
     private var pendingAnchorId: String? = null
@@ -54,8 +68,12 @@ class MessagesFragment : Fragment() {
     private var tabIncomingBadge: TextView? = null
     private var tabOutgoingBadge: TextView? = null
 
-    // ✅ ФЛАГ: нужно ли прокрутить в начало после обновления
     private var scrollToTopOnNextUpdate = true
+
+    // ✅ ДЛЯ СОХРАНЕНИЯ ПОЗИЦИИ СКРОЛЛА
+    private var savedScrollPosition: Int = 0
+    private var savedScrollOffset: Int = 0
+    private var shouldRestoreScroll: Boolean = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -69,6 +87,7 @@ class MessagesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        networkMonitor = NetworkMonitor.getInstance(requireContext())
         scrollToTopOnNextUpdate = true
 
         setupTabs()
@@ -90,9 +109,22 @@ class MessagesFragment : Fragment() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // ✅ Запоминаем позицию скролла
+        val lm = _binding?.rvMessages?.layoutManager as? LinearLayoutManager
+        if (lm != null) {
+            savedScrollPosition = lm.findFirstVisibleItemPosition()
+            val view = lm.findViewByPosition(savedScrollPosition)
+            savedScrollOffset = view?.top ?: 0
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        scrollToTopOnNextUpdate = true
+        // ✅ Восстанавливаем позицию, а не скроллим наверх
+        shouldRestoreScroll = true
+        scrollToTopOnNextUpdate = false
         messagesViewModel.loadFeed()
     }
 
@@ -211,11 +243,105 @@ class MessagesFragment : Fragment() {
                 } catch (e: Exception) {
                     Toast.makeText(requireContext(), "Не удалось открыть детали точки", Toast.LENGTH_SHORT).show()
                 }
+            },
+            onPublishDraft = { draftId ->
+                publishDraft(draftId)
+            },
+            onShowDraftOnMap = { draftId ->
+                showDraftOnMap(draftId)
             }
         )
 
         binding.rvMessages.layoutManager = LinearLayoutManager(requireContext())
         binding.rvMessages.adapter = adapter
+    }
+
+    // ✅ ПУБЛИКАЦИЯ ЧЕРНОВИКА (с загрузкой фото в Appwrite Storage)
+    private fun publishDraft(draftId: String) {
+        if (networkMonitor.value != true) {
+            Toast.makeText(requireContext(), "Нет интернета. Попробуйте позже.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val draft = DraftSpotStorage.getById(requireContext(), draftId)
+        if (draft == null) {
+            Toast.makeText(requireContext(), "Черновик не найден", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            var photoUrl: String? = null
+            val localPath = draft.photoLocalPath
+            if (!localPath.isNullOrEmpty()) {
+                try {
+                    val file = File(localPath)
+                    if (file.exists()) {
+                        photoUrl = withContext(Dispatchers.IO) {
+                            val photoUri = Uri.fromFile(file)
+                            val imageBytes = ImageUtils.compressImage(requireContext(), photoUri)
+                            if (imageBytes != null) {
+                                val fileName = "spot_${System.currentTimeMillis()}.jpg"
+                                val fileId = ID.unique()
+                                val inputFile = InputFile.fromBytes(imageBytes, fileName, "image/jpeg")
+                                val uploaded = AppwriteManager.storage.createFile(
+                                    bucketId = "6ada43f9003aa9f4d6a2",
+                                    fileId = fileId,
+                                    file = inputFile
+                                )
+                                val serverIp = "153.76.168.237"
+                                val bucketId = "6ada43f9003aa9f4d6a2"
+                                val projectId = "6acfd94b00107a8657d8"
+                                "http://$serverIp:8080/v1/storage/buckets/$bucketId/files/${uploaded.id}/view?project=$projectId"
+                            } else {
+                                null
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("PUBLISH_DRAFT", "❌ Ошибка загрузки фото: ${e.message}", e)
+                }
+            }
+
+            val isApproved = draft.visibility != "public"
+
+            spotViewModel.addFullSpot(
+                lat = draft.latitude,
+                lon = draft.longitude,
+                name = draft.name,
+                description = draft.description,
+                postText = draft.postText,
+                weight = draft.catchWeight,
+                visibility = draft.visibility,
+                photoPath = null,
+                photoUrl = photoUrl,
+                fishType = draft.fishType,
+                isVerified = false,
+                createdAt = draft.createdAt,
+                authorId = draft.authorId,
+                authorName = draft.authorName,
+                isApproved = isApproved,
+                authorLat = draft.authorLat,
+                authorLon = draft.authorLon
+            )
+
+            DraftSpotStorage.delete(requireContext(), draftId)
+            Toast.makeText(requireContext(), "Точка опубликована! 🎣", Toast.LENGTH_LONG).show()
+            messagesViewModel.loadFeed()
+        }
+    }
+
+    // ✅ ПОКАЗАТЬ ЧЕРНОВИК НА КАРТЕ
+    private fun showDraftOnMap(draftId: String) {
+        val draft = DraftSpotStorage.getById(requireContext(), draftId)
+        if (draft == null) {
+            Toast.makeText(requireContext(), "Черновик не найден", Toast.LENGTH_SHORT).show()
+            return
+        }
+        SpotRecommendationMapDialog.newInstance(
+            draft.latitude,
+            draft.longitude,
+            draft.name
+        ).show(childFragmentManager, "draft_map")
     }
 
     private fun setupScrollListener() {
@@ -228,7 +354,6 @@ class MessagesFragment : Fragment() {
     }
 
     private fun checkVisibleAnchorsForRead() {
-        // ✅ ЗАЩИТА ОТ NULL BINDING
         if (_binding == null) return
 
         val layoutManager = binding.rvMessages.layoutManager as? LinearLayoutManager ?: return
@@ -306,16 +431,21 @@ class MessagesFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 messagesViewModel.getFilteredFeed().collectLatest { feedItems ->
                     adapter.submitList(feedItems) {
-                        // ✅ ЗАЩИТА ОТ NULL BINDING
                         if (_binding == null) return@submitList
 
-                        if (scrollToTopOnNextUpdate) {
+                        // ✅ ВОССТАНОВЛЕНИЕ ПОЗИЦИИ СКРОЛЛА
+                        if (shouldRestoreScroll) {
+                            val lm = binding.rvMessages.layoutManager as? LinearLayoutManager
+                            if (lm != null && savedScrollPosition >= 0) {
+                                lm.scrollToPositionWithOffset(savedScrollPosition, savedScrollOffset)
+                            }
+                            shouldRestoreScroll = false
+                        } else if (scrollToTopOnNextUpdate) {
                             binding.rvMessages.scrollToPosition(0)
                             scrollToTopOnNextUpdate = false
                         }
                         checkVisibleAnchorsForRead()
                     }
-                    // ✅ ЗАЩИТА ОТ NULL BINDING
                     if (_binding == null) return@collectLatest
 
                     binding.layoutEmptyState.visibility = if (feedItems.isEmpty()) View.VISIBLE else View.GONE

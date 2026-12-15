@@ -17,6 +17,10 @@ import com.bumptech.glide.Glide
 import com.google.android.material.chip.Chip
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.FragmentAddPointBinding
+
+import ru.semen.fishingspot.offline.data.DraftSpot
+import ru.semen.fishingspot.offline.util.DraftSpotStorage
+import ru.semen.fishingspot.utils.NetworkMonitor
 import ru.semen.fishingspot.utils.UserSessionManager
 import java.io.File
 import java.text.SimpleDateFormat
@@ -37,6 +41,8 @@ class AddPointFragment : Fragment() {
     private var selectedTackle: String = "Не указано"
     private var selectedBait: String = "Не указано"
     private var selectedVisibility: String = "private"
+
+    private lateinit var networkMonitor: NetworkMonitor
 
     // ✅ ЛАУНЧЕР ДЛЯ ГАЛЕРЕИ
     private val pickImageLauncher = registerForActivityResult(
@@ -67,6 +73,8 @@ class AddPointFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        networkMonitor = NetworkMonitor.getInstance(requireContext())
 
         updateDateText(selectedDate)
         updateDateFieldState()
@@ -152,9 +160,6 @@ class AddPointFragment : Fragment() {
                 R.id.btnWeight1 -> 0.5; R.id.btnWeight2 -> 3.0; R.id.btnWeight3 -> 6.0; else -> 0.0
             }
 
-            // ✅ РАЗДЕЛЯЕМ ДАННЫЕ ПЕРЕД ОТПРАВКОЙ
-
-            // 1. Мета-информация (технические данные для шапки ленты)
             val metaInfo = buildString {
                 append("📅 Дата: ${formatDate(selectedDate)}\n")
                 append("📍 Место: $selectedLocation\n")
@@ -162,7 +167,6 @@ class AddPointFragment : Fragment() {
                 append("🐟 В улове: $finalFishName")
             }
 
-            // 2. Текст поста от пользователя (чистый текст без технических данных)
             val userPostText = binding.etDescription.text.toString().trim()
 
             val lat = arguments?.getDouble("LAT") ?: 0.0
@@ -177,22 +181,52 @@ class AddPointFragment : Fragment() {
                 Toast.makeText(requireContext(), "Ошибка сессии", Toast.LENGTH_LONG).show(); return@setOnClickListener
             }
 
-            // ✅ ПЕРЕДАЕМ МЕТА И ТЕКСТ ПОСТА ОТДЕЛЬНО
-            val bundle = Bundle().apply {
-                putString("NAME", name)
-                putString("META_INFO", metaInfo)      // Для поля description
-                putString("POST_TEXT", userPostText)   // Для поля postText
-                putDouble("WEIGHT", weightValue)
-                putString("VISIBILITY", selectedVisibility)
-                putLong("CREATED_AT", selectedDate)
-                putString("FISH_TYPE", finalFishName)
-                putString("PHOTO_URI", selectedPhotoUri?.toString())
-                putDouble("LAT", lat)
-                putDouble("LON", lon)
-                putString("AUTHOR_NAME", authorName ?: "Неизвестно")
-                putString("AUTHOR_ID", authorId)
+            // ✅ ПРОВЕРКА СЕТИ: онлайн → RefineLocationFragment, офлайн → черновик
+            val isOnline = networkMonitor.value == true
+
+            if (isOnline) {
+                // Онлайн-путь (как было) — ничего не меняем
+                val bundle = Bundle().apply {
+                    putString("NAME", name)
+                    putString("META_INFO", metaInfo)
+                    putString("POST_TEXT", userPostText)
+                    putDouble("WEIGHT", weightValue)
+                    putString("VISIBILITY", selectedVisibility)
+                    putLong("CREATED_AT", selectedDate)
+                    putString("FISH_TYPE", finalFishName)
+                    putString("PHOTO_URI", selectedPhotoUri?.toString())
+                    putDouble("LAT", lat)
+                    putDouble("LON", lon)
+                    putString("AUTHOR_NAME", authorName ?: "Неизвестно")
+                    putString("AUTHOR_ID", authorId)
+                }
+                findNavController().navigate(R.id.refineLocationFragment, bundle)
+            } else {
+                // Офлайн-путь — сохраняем черновик локально
+                val draft = DraftSpot(
+                    latitude = lat,
+                    longitude = lon,
+                    name = name,
+                    description = metaInfo,
+                    postText = userPostText,
+                    catchWeight = weightValue,
+                    fishType = finalFishName,
+                    visibility = selectedVisibility,
+                    createdAt = selectedDate,
+                    authorId = authorId,
+                    authorName = authorName ?: "Неизвестно",
+                    authorLat = lat,
+                    authorLon = lon
+                )
+                DraftSpotStorage.save(requireContext(), draft, selectedPhotoUri)
+
+                Toast.makeText(
+                    requireContext(),
+                    "Черновик сохранён. Опубликуйте, когда появится интернет",
+                    Toast.LENGTH_LONG
+                ).show()
+                findNavController().navigateUp()
             }
-            findNavController().navigate(R.id.refineLocationFragment, bundle)
         }
     }
 

@@ -41,7 +41,9 @@ class MessagesAdapter(
     private val onRecommendSpotClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
     private val onShowRecommendationMapClick: ((lat: Double, lon: Double, senderName: String) -> Unit)? = null,
     private val onMarkAsRead: ((FeedItem) -> Unit)? = null,
-    private val onOpenSpotDetails: ((spotId: String, highlightCommentId: String?) -> Unit)? = null // ✅ ОБНОВЛЕННЫЙ КОЛБЭК
+    private val onOpenSpotDetails: ((spotId: String, highlightCommentId: String?) -> Unit)? = null,
+    private val onPublishDraft: ((draftId: String) -> Unit)? = null,
+    private val onShowDraftOnMap: ((draftId: String) -> Unit)? = null
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -106,7 +108,10 @@ class MessagesAdapter(
             val msg = item.message
             binding.ivMessageIcon.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
+            // ✅ Скрываем все кнопки по умолчанию
             binding.btnViewSpotDetails.isVisible = false
+            binding.btnDraftOnMap.isVisible = false
+            binding.btnMarkAsRead.isVisible = false
 
             when (msg.type) {
                 MessageTypeV2.FRIEND_ACCEPTED -> {
@@ -116,10 +121,30 @@ class MessagesAdapter(
                 MessageTypeV2.SPOT_APPROVED -> {
                     binding.tvSenderName.text = "Модератор"
                     binding.tvMessageAction.text = msg.contentText ?: "Ваша точка прошла модерацию и опубликована на карте! 🎣"
+
+                    // ✅ Кнопка "Отметить как прочитанное" для непрочитанных
+                    if (!msg.isRead) {
+                        binding.btnMarkAsRead.isVisible = true
+                        binding.btnMarkAsRead.setOnClickListener {
+                            fadeOutView(binding.viewUnreadIndicator)
+                            onMarkAsRead?.invoke(item)
+                            binding.btnMarkAsRead.isVisible = false
+                        }
+                    }
                 }
                 MessageTypeV2.SPOT_REJECTED -> {
                     binding.tvSenderName.text = "Модератор"
                     binding.tvMessageAction.text = msg.contentText ?: "Ваша точка отклонена."
+
+                    // ✅ Кнопка "Отметить как прочитанное" для непрочитанных
+                    if (!msg.isRead) {
+                        binding.btnMarkAsRead.isVisible = true
+                        binding.btnMarkAsRead.setOnClickListener {
+                            fadeOutView(binding.viewUnreadIndicator)
+                            onMarkAsRead?.invoke(item)
+                            binding.btnMarkAsRead.isVisible = false
+                        }
+                    }
                 }
                 MessageTypeV2.SPOT_FRIEND_CREATED -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
@@ -128,16 +153,16 @@ class MessagesAdapter(
                     val spotId = msg.relatedSpotId
                     if (!spotId.isNullOrBlank()) {
                         binding.btnViewSpotDetails.isVisible = true
+                        binding.btnViewSpotDetails.text = "Посмотреть детали"
                         binding.btnViewSpotDetails.setOnClickListener {
                             if (!msg.isRead) {
                                 fadeOutView(binding.viewUnreadIndicator)
                                 onMarkAsRead?.invoke(item)
                             }
-                            onOpenSpotDetails?.invoke(spotId, null) // ✅ Передаем null для highlightCommentId
+                            onOpenSpotDetails?.invoke(spotId, null)
                         }
                     }
                 }
-
                 MessageTypeV2.SPOT_BECAME_PUBLIC -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
                     binding.tvMessageAction.text = msg.contentText ?: "Опубликовал точку на общей карте 🌍"
@@ -145,12 +170,32 @@ class MessagesAdapter(
                     val spotId = msg.relatedSpotId
                     if (!spotId.isNullOrBlank()) {
                         binding.btnViewSpotDetails.isVisible = true
+                        binding.btnViewSpotDetails.text = "Посмотреть детали"
                         binding.btnViewSpotDetails.setOnClickListener {
                             if (!msg.isRead) {
                                 fadeOutView(binding.viewUnreadIndicator)
                                 onMarkAsRead?.invoke(item)
                             }
                             onOpenSpotDetails?.invoke(spotId, null)
+                        }
+                    }
+                }
+                MessageTypeV2.DRAFT_SPOT -> {
+                    binding.tvSenderName.text = msg.senderName.ifEmpty { "Черновик точки" }
+                    val draftName = msg.contentText?.takeIf { it.isNotBlank() } ?: "Без названия"
+                    binding.tvMessageAction.text = "Черновик точки: «$draftName»"
+
+                    val draftId = msg.relatedSpotId
+                    if (!draftId.isNullOrBlank()) {
+                        binding.btnViewSpotDetails.isVisible = true
+                        binding.btnViewSpotDetails.text = "Опубликовать"
+                        binding.btnViewSpotDetails.setOnClickListener {
+                            onPublishDraft?.invoke(draftId)
+                        }
+
+                        binding.btnDraftOnMap.isVisible = true
+                        binding.btnDraftOnMap.setOnClickListener {
+                            onShowDraftOnMap?.invoke(draftId)
                         }
                     }
                 }
@@ -327,6 +372,8 @@ class MessagesAdapter(
             binding.tvMessageTime.text = getTimeAgo(notif.createdAt)
 
             binding.btnViewSpotDetails.isVisible = false
+            binding.btnDraftOnMap.isVisible = false
+            binding.btnMarkAsRead.isVisible = false
 
             binding.viewUnreadIndicator.apply {
                 alpha = 1f
@@ -373,7 +420,6 @@ class MessagesAdapter(
                 visibility = if (msg.isRead) View.GONE else View.VISIBLE
             }
 
-            // ✅ КЛИК ПО КНОПКЕ (ПЕРЕДАЕМ highlightCommentId)
             binding.btnViewSpotDetails.setOnClickListener {
                 if (!msg.isRead) {
                     fadeOutView(binding.viewUnreadIndicator)
@@ -388,7 +434,6 @@ class MessagesAdapter(
                 }
             }
 
-            // Убираем клик с корня, чтобы не было двойных переходов
             binding.root.setOnClickListener(null)
             binding.root.isClickable = false
         }

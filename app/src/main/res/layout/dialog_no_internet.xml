@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="#FFFFFF"
+    android:padding="24dp">
+
+    <!-- Иконка -->
+    <ImageView
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="16dp"
+        android:src="@android:drawable/ic_dialog_alert"
+        app:tint="#FF9800" />
+
+    <!-- Заголовок -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Нет интернета"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:textColor="#222222"
+        android:gravity="center"
+        android:layout_marginBottom="12dp" />
+
+    <!-- Текст -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Приложение имеет ограниченный функционал.\n\nВы можете создать черновик точки и опубликовать её, когда интернет появится."
+        android:textSize="15sp"
+        android:textColor="#555555"
+        android:gravity="center"
+        android:lineSpacingExtra="2dp"
+        android:layout_marginBottom="24dp" />
+
+    <!-- Кнопка "Создать черновик точки" -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCreateDraft"
+        style="@style/Widget.MaterialComponents.Button"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="Создать черновик точки"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        android:textColor="#FFFFFF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        app:cornerRadius="8dp"
+        app:backgroundTint="#0077FF"
+        android:layout_marginBottom="10dp" />
+
+    <!-- Кнопка "Попробовать снова" -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRetry"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="Попробовать снова"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        android:textColor="#0077FF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        app:cornerRadius="8dp"
+        app:strokeColor="#0077FF"
+        app:strokeWidth="1dp"
+        android:layout_marginBottom="10dp" />
+
+    <!-- Кнопка "Закрыть" -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnClose"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="Закрыть"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        android:textColor="#818C99"
+        android:insetTop="0dp"
+        android:insetBottom="0dp" />
+
+</LinearLayout>

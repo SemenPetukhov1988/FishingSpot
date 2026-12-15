@@ -12,6 +12,7 @@ import ru.semen.fishingspot.messages.data.enums.*
 import ru.semen.fishingspot.messages.data.models.Anchor
 import ru.semen.fishingspot.messages.data.models.AnchorReply
 import ru.semen.fishingspot.messages.data.models.UserMessage
+import ru.semen.fishingspot.offline.util.DraftSpotStorage
 import ru.semen.fishingspot.profile_avatar.repository.ProfileRepository
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ProfileCache
@@ -73,7 +74,7 @@ class MessagesRepository(private val context: Context) {
                     relatedSpotId = d["relatedSpotId"] as? String,
                     highlightCommentId = d["highlightCommentId"] as? String,
                     contentText = d["contentText"] as? String,
-                    relatedSpotTitle = d["relatedSpotTitle"] as? String // ✅ ЧИТАЕМ НОВОЕ ПОЛЕ
+                    relatedSpotTitle = d["relatedSpotTitle"] as? String
                 )
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")
@@ -158,6 +159,34 @@ class MessagesRepository(private val context: Context) {
                     }
                     else -> feedItems.add(SimpleMessageItem(message = msg))
                 }
+            }
+
+            // ✅ ПОДМЕШИВАЕМ ЛОКАЛЬНЫЕ ЧЕРНОВИКИ ТОЧЕК
+            try {
+                val drafts = DraftSpotStorage.getAll(context)
+                if (drafts.isNotEmpty()) {
+                    Log.d(TAG, "📥 Локальных черновиков: ${drafts.size}")
+                    for (draft in drafts) {
+                        val draftMessage = UserMessage(
+                            id = draft.id,
+                            senderId = draft.authorId,
+                            senderName = draft.authorName.ifEmpty { "Черновик точки" },
+                            senderAvatarUrl = "",
+                            recipientId = userId,
+                            type = MessageTypeV2.DRAFT_SPOT,
+                            anchorId = "",
+                            isRead = true,
+                            createdAt = draft.createdAt,
+                            contentText = draft.name,
+                            relatedSpotId = draft.id,
+                            highlightCommentId = null,
+                            relatedSpotTitle = draft.name
+                        )
+                        feedItems.add(SimpleMessageItem(message = draftMessage))
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "⚠️ Не удалось загрузить черновики: ${e.message}")
             }
 
             try {
