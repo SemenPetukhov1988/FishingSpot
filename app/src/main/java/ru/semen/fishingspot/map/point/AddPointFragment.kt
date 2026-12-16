@@ -17,7 +17,6 @@ import com.bumptech.glide.Glide
 import com.google.android.material.chip.Chip
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.FragmentAddPointBinding
-
 import ru.semen.fishingspot.offline.data.DraftSpot
 import ru.semen.fishingspot.offline.util.DraftSpotStorage
 import ru.semen.fishingspot.utils.NetworkMonitor
@@ -218,13 +217,22 @@ class AddPointFragment : Fragment() {
                     authorLat = lat,
                     authorLon = lon
                 )
-                DraftSpotStorage.save(requireContext(), draft, selectedPhotoUri)
+                val savedDraft = DraftSpotStorage.save(requireContext(), draft, selectedPhotoUri)
 
-                Toast.makeText(
-                    requireContext(),
-                    "Черновик сохранён. Опубликуйте, когда появится интернет",
-                    Toast.LENGTH_LONG
-                ).show()
+                // ✅ Проверяем, сохранилось ли фото
+                if (selectedPhotoUri != null && savedDraft.photoLocalPath == null) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Не удалось сохранить фото. Черновик сохранён без фото.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        requireContext(),
+                        "Черновик сохранён. Опубликуйте, когда появится интернет",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
                 findNavController().navigateUp()
             }
         }

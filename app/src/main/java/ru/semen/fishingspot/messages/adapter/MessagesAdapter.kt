@@ -122,7 +122,6 @@ class MessagesAdapter(
                     binding.tvSenderName.text = "Модератор"
                     binding.tvMessageAction.text = msg.contentText ?: "Ваша точка прошла модерацию и опубликована на карте! 🎣"
 
-                    // ✅ Кнопка "Отметить как прочитанное" для непрочитанных
                     if (!msg.isRead) {
                         binding.btnMarkAsRead.isVisible = true
                         binding.btnMarkAsRead.setOnClickListener {
@@ -136,7 +135,6 @@ class MessagesAdapter(
                     binding.tvSenderName.text = "Модератор"
                     binding.tvMessageAction.text = msg.contentText ?: "Ваша точка отклонена."
 
-                    // ✅ Кнопка "Отметить как прочитанное" для непрочитанных
                     if (!msg.isRead) {
                         binding.btnMarkAsRead.isVisible = true
                         binding.btnMarkAsRead.setOnClickListener {
@@ -187,14 +185,26 @@ class MessagesAdapter(
 
                     val draftId = msg.relatedSpotId
                     if (!draftId.isNullOrBlank()) {
+                        // Кнопка "Опубликовать"
                         binding.btnViewSpotDetails.isVisible = true
                         binding.btnViewSpotDetails.text = "Опубликовать"
                         binding.btnViewSpotDetails.setOnClickListener {
+                            // ✅ Помечаем черновик прочитанным при взаимодействии
+                            if (!msg.isRead) {
+                                fadeOutView(binding.viewUnreadIndicator)
+                                onMarkAsRead?.invoke(item)
+                            }
                             onPublishDraft?.invoke(draftId)
                         }
 
+                        // Кнопка "Показать на карте"
                         binding.btnDraftOnMap.isVisible = true
                         binding.btnDraftOnMap.setOnClickListener {
+                            // ✅ Помечаем черновик прочитанным при взаимодействии
+                            if (!msg.isRead) {
+                                fadeOutView(binding.viewUnreadIndicator)
+                                onMarkAsRead?.invoke(item)
+                            }
                             onShowDraftOnMap?.invoke(draftId)
                         }
                     }
@@ -217,7 +227,10 @@ class MessagesAdapter(
                     fadeOutView(binding.viewUnreadIndicator)
                     onMarkAsRead?.invoke(item)
                 }
-                onSenderClick?.invoke(item)
+                // ✅ Для черновика не вызываем onSenderClick (не показываем Toast «Профиль»)
+                if (msg.type != MessageTypeV2.DRAFT_SPOT) {
+                    onSenderClick?.invoke(item)
+                }
             }
         }
     }

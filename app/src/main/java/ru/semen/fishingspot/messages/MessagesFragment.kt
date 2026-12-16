@@ -37,6 +37,7 @@ import ru.semen.fishingspot.messages.data.AnchorNotificationItem
 import ru.semen.fishingspot.messages.data.AnchorReplyNotificationItem
 import ru.semen.fishingspot.messages.data.GoingFishingAnchorItem
 import ru.semen.fishingspot.messages.data.SimpleMessageItem
+import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotMapDialog
 import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
 import ru.semen.fishingspot.messages.notifikation.SpotRecommendationMapDialog
@@ -111,7 +112,6 @@ class MessagesFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
-        // ✅ Запоминаем позицию скролла
         val lm = _binding?.rvMessages?.layoutManager as? LinearLayoutManager
         if (lm != null) {
             savedScrollPosition = lm.findFirstVisibleItemPosition()
@@ -122,7 +122,6 @@ class MessagesFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        // ✅ Восстанавливаем позицию, а не скроллим наверх
         shouldRestoreScroll = true
         scrollToTopOnNextUpdate = false
         messagesViewModel.loadFeed()
@@ -222,7 +221,14 @@ class MessagesFragment : Fragment() {
             },
             onMarkAsRead = { item ->
                 when (item) {
-                    is SimpleMessageItem -> messagesViewModel.markMessageAsRead(item.message.id)
+                    is SimpleMessageItem -> {
+                        if (item.message.type == MessageTypeV2.DRAFT_SPOT) {
+                            // ✅ Черновик — локальный, помечаем через ViewModel (обновляет _uiState + DraftSpotStorage)
+                            messagesViewModel.markDraftAsRead(item.message.id)
+                        } else {
+                            messagesViewModel.markMessageAsRead(item.message.id)
+                        }
+                    }
                     is AnchorNotificationItem -> messagesViewModel.markMessageAsRead(item.message.id)
                     is AnchorReplyNotificationItem -> messagesViewModel.markMessageAsRead(item.notification.id)
                     else -> {}
@@ -256,7 +262,6 @@ class MessagesFragment : Fragment() {
         binding.rvMessages.adapter = adapter
     }
 
-    // ✅ ПУБЛИКАЦИЯ ЧЕРНОВИКА (с загрузкой фото в Appwrite Storage)
     private fun publishDraft(draftId: String) {
         if (networkMonitor.value != true) {
             Toast.makeText(requireContext(), "Нет интернета. Попробуйте позже.", Toast.LENGTH_LONG).show()
@@ -330,7 +335,6 @@ class MessagesFragment : Fragment() {
         }
     }
 
-    // ✅ ПОКАЗАТЬ ЧЕРНОВИК НА КАРТЕ
     private fun showDraftOnMap(draftId: String) {
         val draft = DraftSpotStorage.getById(requireContext(), draftId)
         if (draft == null) {
@@ -433,7 +437,6 @@ class MessagesFragment : Fragment() {
                     adapter.submitList(feedItems) {
                         if (_binding == null) return@submitList
 
-                        // ✅ ВОССТАНОВЛЕНИЕ ПОЗИЦИИ СКРОЛЛА
                         if (shouldRestoreScroll) {
                             val lm = binding.rvMessages.layoutManager as? LinearLayoutManager
                             if (lm != null && savedScrollPosition >= 0) {

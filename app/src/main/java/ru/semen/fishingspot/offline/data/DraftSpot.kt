@@ -23,5 +23,6 @@ data class DraftSpot(
     val authorLat: Double = 0.0,
     val authorLon: Double = 0.0,
     val photoLocalPath: String? = null,        // путь к локальному файлу фото (в filesDir/drafts/)
-    val photoUrl: String? = null               // заполняется после публикации (не используется в черновике)
+    val photoUrl: String? = null,              // заполняется после публикации (не используется в черновике)
+    val isRead: Boolean = false                // ✅ НОВОЕ: прочитан ли черновик (для индикатора)
 )

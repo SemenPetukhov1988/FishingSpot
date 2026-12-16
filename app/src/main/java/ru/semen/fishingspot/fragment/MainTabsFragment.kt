@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Observer
@@ -25,6 +26,7 @@ import ru.semen.fishingspot.map.MyMapFragment
 import ru.semen.fishingspot.messages.MessagesFragment
 import ru.semen.fishingspot.messages.NoInternetDialogFragment
 import ru.semen.fishingspot.map.point.SpotViewModel
+import ru.semen.fishingspot.offline.util.DraftSpotStorage
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.NetworkMonitor
 import ru.semen.fishingspot.utils.UserSessionManager
@@ -49,6 +51,9 @@ class MainTabsFragment : Fragment() {
     private lateinit var networkMonitor: NetworkMonitor
     private var noInternetDialog: NoInternetDialogFragment? = null
     private var noInternetObserver: Observer<Boolean>? = null
+
+    // ✅ Флаг: показывали ли уже уведомление о черновиках
+    private var draftNotificationShown = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentMainTabsBinding.inflate(inflater, container, false)
@@ -111,12 +116,36 @@ class MainTabsFragment : Fragment() {
                     noInternetDialog?.dismissAllowingStateLoss()
                     noInternetDialog = null
                 }
+                // ✅ Показываем уведомление о черновиках (один раз за запуск)
+                showDraftNotificationIfNeeded()
             } else {
                 // Сети нет — показываем диалог
                 showNoInternetDialogIfNeeded()
             }
         }
         networkMonitor.observe(viewLifecycleOwner, noInternetObserver!!)
+    }
+
+    private fun showDraftNotificationIfNeeded() {
+        if (_binding == null) return
+        if (draftNotificationShown) return
+        if (currentSelectedItemId == R.id.nav_stats) return // уже на вкладке «Сообщения»
+
+        val hasDrafts = try {
+            DraftSpotStorage.hasDrafts(requireContext())
+        } catch (e: Exception) {
+            Log.w(TAG, "⚠️ Ошибка проверки черновиков: ${e.message}")
+            false
+        }
+
+        if (hasDrafts) {
+            Toast.makeText(
+                requireContext(),
+                "У вас есть черновик точки. Посмотреть можно в сообщениях.",
+                Toast.LENGTH_LONG
+            ).show()
+            draftNotificationShown = true
+        }
     }
 
     private fun showNoInternetDialogIfNeeded() {

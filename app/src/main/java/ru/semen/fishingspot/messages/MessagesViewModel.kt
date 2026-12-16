@@ -9,7 +9,9 @@ import ru.semen.fishingspot.feature_messages.repository.MessagesRepository
 import ru.semen.fishingspot.friends.FriendsRepository
 import ru.semen.fishingspot.messages.data.*
 import ru.semen.fishingspot.messages.data.enums.AnchorType
+import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
 import ru.semen.fishingspot.messages.data.enums.ReplyType
+import ru.semen.fishingspot.offline.util.DraftSpotStorage
 import ru.semen.fishingspot.utils.UserSessionManager
 
 sealed class MessagesUiState {
@@ -105,6 +107,26 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // ✅ НОВЫЙ МЕТОД: помечает черновик прочитанным (локально + в DraftSpotStorage)
+    fun markDraftAsRead(draftId: String) {
+        val current = _uiState.value
+        if (current is MessagesUiState.Success) {
+            val updatedItems = current.feedItems.map { item ->
+                if (item is SimpleMessageItem &&
+                    item.message.type == MessageTypeV2.DRAFT_SPOT &&
+                    item.message.id == draftId
+                ) {
+                    item.copy(message = item.message.copy(isRead = true))
+                } else item
+            }
+            _uiState.value = current.copy(feedItems = updatedItems)
+            updateUnreadCounts(updatedItems)
+        }
+
+        // Сохраняем в DraftSpotStorage, чтобы при следующей загрузке черновик перечитался прочитанным
+        DraftSpotStorage.markAsRead(getApplication(), draftId)
+    }
+
     fun markAnchorRepliesAsRead(anchorId: String) {
         val current = _uiState.value
         if (current is MessagesUiState.Success) {
@@ -188,12 +210,10 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // ✅ ДОБАВЛЕН ПАРАМЕТР anchorOwnerId
     fun sendWish(anchorId: String, anchorOwnerId: String) {
         sendReply(anchorId, anchorOwnerId, ReplyType.WISH, "Хорошей рыбалки! 🎣")
     }
 
-    // ✅ ДОБАВЛЕН ПАРАМЕТР anchorOwnerId
     fun sendReply(
         anchorId: String,
         anchorOwnerId: String,
@@ -211,7 +231,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 userName,
                 userAvatar,
                 anchorId,
-                anchorOwnerId, // ✅ Передаем в репозиторий
+                anchorOwnerId,
                 replyType,
                 replyText,
                 recSpotLat,

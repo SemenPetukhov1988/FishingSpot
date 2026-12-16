@@ -89,6 +89,20 @@ object DraftSpotStorage {
     fun hasDrafts(context: Context): Boolean = getAll(context).isNotEmpty()
 
     /**
+     * Помечает черновик как прочитанный (isRead = true).
+     */
+    fun markAsRead(context: Context, draftId: String) {
+        val appContext = context.applicationContext
+        val all = getAll(appContext).toMutableList()
+        val idx = all.indexOfFirst { it.id == draftId }
+        if (idx >= 0) {
+            all[idx] = all[idx].copy(isRead = true)
+            writeAll(appContext, all)
+            Log.d(TAG, "👁️ Черновик помечен прочитанным: id=$draftId")
+        }
+    }
+
+    /**
      * Удаляет черновик по id (запись в JSON + файл фото).
      */
     fun delete(context: Context, draftId: String) {

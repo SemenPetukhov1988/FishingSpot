@@ -175,7 +175,7 @@ class MessagesRepository(private val context: Context) {
                             recipientId = userId,
                             type = MessageTypeV2.DRAFT_SPOT,
                             anchorId = "",
-                            isRead = true,
+                            isRead = draft.isRead, // ✅ Используем поле из DraftSpot
                             createdAt = draft.createdAt,
                             contentText = draft.name,
                             relatedSpotId = draft.id,
