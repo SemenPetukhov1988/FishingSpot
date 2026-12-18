@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Компонент Яндекс Карты -->
+    <!-- Компонент карты -->
     <org.osmdroid.views.MapView
         android:id="@+id/mapView"
         android:layout_width="match_parent"
@@ -33,7 +34,53 @@
         android:textSize="14sp"
         android:visibility="visible" />
 
-    <!-- ✅ ПАНЕЛЬ С КНОПКАМИ СВЕРХУ СПРАВА (Админ + Профиль) -->
+    <!-- ЧИП АКТИВНОГО ФИЛЬТРА ДНЕВНИКА (сверху по центру) -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/chipDiaryFilter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="16dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#FFFFFF"
+        app:cardCornerRadius="20dp"
+        app:cardElevation="6dp"
+        app:rippleColor="#E3F2FD"
+        android:clickable="true"
+        android:focusable="true">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="8dp"
+            android:paddingVertical="8dp">
+
+            <TextView
+                android:id="@+id/tvFilterText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textColor="#222222"
+                android:textStyle="bold"
+                tools:text="📅 17 декабря • 3 точки" />
+
+            <ImageView
+                android:id="@+id/btnClearFilter"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="4dp"
+                android:src="@android:drawable/ic_menu_close_clear_cancel"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:padding="4dp"
+                android:contentDescription="Сбросить фильтр"
+                app:tint="#818C99" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- ПАНЕЛЬ С КНОПКАМИ СВЕРХУ СПРАВА (Админ + Профиль) -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -43,7 +90,6 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <!-- Кнопка Админа (слева от профиля) -->
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabAdminPanel"
             android:layout_width="wrap_content"
@@ -56,7 +102,6 @@
             app:fabCustomSize="48dp"
             app:maxImageSize="24dp" />
 
-        <!-- Твой профиль -->
         <LinearLayout
             android:id="@+id/profileContainer"
             android:layout_width="wrap_content"
@@ -91,8 +136,22 @@
                 android:shadowDx="0"
                 android:shadowDy="1" />
         </LinearLayout>
-
     </LinearLayout>
+
+    <!-- КНОПКА ДНЕВНИКА / ФИЛЬТРА -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/btnDiary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="24dp"
+        android:src="@android:drawable/ic_menu_my_calendar"
+        app:backgroundTint="#EAEFF5"
+        app:tint="#0288D1"
+        app:fabCustomSize="56dp"
+        app:maxImageSize="28dp"
+        android:contentDescription="Открыть дневник рыболова" />
 
     <!-- Кнопка добавления точки -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -106,5 +165,83 @@
         app:backgroundTint="#0288D1"
         app:tint="@android:color/white"
         android:contentDescription="Добавить точку на карту" />
+
+    <!-- ✅ ПАНЕЛЬ ФИЛЬТРА ПО МЕСЯЦАМ (для PUBLIC_SPOTS) — в MaterialCardView, без своего drawable -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/monthFilterPanel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="96dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#FFFFFF"
+        app:cardCornerRadius="20dp"
+        app:cardElevation="6dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp">
+
+            <ImageButton
+                android:id="@+id/btnPrevMonthFilter"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:src="@android:drawable/ic_media_previous"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Предыдущий месяц" />
+
+            <TextView
+                android:id="@+id/tvMonthFilterLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="120dp"
+                android:gravity="center"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#222222"
+                tools:text="Декабрь 2026" />
+
+            <ImageButton
+                android:id="@+id/btnNextMonthFilter"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:src="@android:drawable/ic_media_next"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Следующий месяц" />
+
+            <TextView
+                android:id="@+id/btnClearMonthFilter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="6dp"
+                android:text="Все"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="#0288D1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- СООБЩЕНИЕ "В этом месяце точек нет" (по центру карты) -->
+    <TextView
+        android:id="@+id/tvNoSpotsInMonth"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="#CCFFFFFF"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
+        android:text="В этом месяце точек нет"
+        android:textSize="14sp"
+        android:textColor="#222222"
+        android:visibility="gone" />
 
 </FrameLayout>

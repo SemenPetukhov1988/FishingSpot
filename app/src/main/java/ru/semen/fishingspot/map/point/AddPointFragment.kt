@@ -12,9 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.bumptech.glide.Glide
 import com.google.android.material.chip.Chip
+import kotlinx.coroutines.launch
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.FragmentAddPointBinding
 import ru.semen.fishingspot.offline.data.DraftSpot
@@ -43,7 +45,8 @@ class AddPointFragment : Fragment() {
 
     private lateinit var networkMonitor: NetworkMonitor
 
-    // ✅ ЛАУНЧЕР ДЛЯ ГАЛЕРЕИ
+    private var isAdmin: Boolean = false
+
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -53,7 +56,6 @@ class AddPointFragment : Fragment() {
         }
     }
 
-    // ✅ ЛАУНЧЕР ДЛЯ КАМЕРЫ
     private val takePictureLauncher = registerForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
@@ -78,14 +80,21 @@ class AddPointFragment : Fragment() {
         updateDateText(selectedDate)
         updateDateFieldState()
 
+        // ✅ isAdmin — suspend, вызываем в корутине
+        viewLifecycleOwner.lifecycleScope.launch {
+            isAdmin = UserSessionManager.isAdmin()
+            if (_binding == null) return@launch
+            updateDateFieldState()
+        }
+
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
 
         binding.layoutFishingDate.setEndIconOnClickListener {
-            if (selectedVisibility == "public") return@setEndIconOnClickListener
+            if (selectedVisibility == "public" && !isAdmin) return@setEndIconOnClickListener
             showDatePicker()
         }
         binding.etFishingDate.setOnClickListener {
-            if (selectedVisibility == "public") return@setOnClickListener
+            if (selectedVisibility == "public" && !isAdmin) return@setOnClickListener
             showDatePicker()
         }
 
@@ -98,7 +107,7 @@ class AddPointFragment : Fragment() {
                     else -> "private"
                 }
 
-                if (selectedVisibility == "public") {
+                if (selectedVisibility == "public" && !isAdmin) {
                     selectedDate = System.currentTimeMillis()
                     updateDateText(selectedDate)
                 }
@@ -180,11 +189,9 @@ class AddPointFragment : Fragment() {
                 Toast.makeText(requireContext(), "Ошибка сессии", Toast.LENGTH_LONG).show(); return@setOnClickListener
             }
 
-            // ✅ ПРОВЕРКА СЕТИ: онлайн → RefineLocationFragment, офлайн → черновик
             val isOnline = networkMonitor.value == true
 
             if (isOnline) {
-                // Онлайн-путь (как было) — ничего не меняем
                 val bundle = Bundle().apply {
                     putString("NAME", name)
                     putString("META_INFO", metaInfo)
@@ -201,7 +208,6 @@ class AddPointFragment : Fragment() {
                 }
                 findNavController().navigate(R.id.refineLocationFragment, bundle)
             } else {
-                // Офлайн-путь — сохраняем черновик локально
                 val draft = DraftSpot(
                     latitude = lat,
                     longitude = lon,
@@ -219,7 +225,6 @@ class AddPointFragment : Fragment() {
                 )
                 val savedDraft = DraftSpotStorage.save(requireContext(), draft, selectedPhotoUri)
 
-                // ✅ Проверяем, сохранилось ли фото
                 if (selectedPhotoUri != null && savedDraft.photoLocalPath == null) {
                     Toast.makeText(
                         requireContext(),
@@ -275,12 +280,13 @@ class AddPointFragment : Fragment() {
     }
 
     private fun updateDateFieldState() {
-        val isPublic = selectedVisibility == "public"
-        binding.etFishingDate.isEnabled = !isPublic
-        binding.etFishingDate.isFocusable = !isPublic
-        binding.etFishingDate.isClickable = !isPublic
+        val lockedForPublic = selectedVisibility == "public" && !isAdmin
 
-        binding.layoutFishingDate.hint = if (isPublic)
+        binding.etFishingDate.isEnabled = !lockedForPublic
+        binding.etFishingDate.isFocusable = !lockedForPublic
+        binding.etFishingDate.isClickable = !lockedForPublic
+
+        binding.layoutFishingDate.hint = if (lockedForPublic)
             "Дата устанавливается автоматически"
         else
             "Дата рыбалки"
@@ -288,7 +294,7 @@ class AddPointFragment : Fragment() {
         val activeColor = 0xFF0288D1.toInt()
         val disabledColor = Color.GRAY
 
-        if (isPublic) {
+        if (lockedForPublic) {
             binding.layoutFishingDate.boxStrokeColor = disabledColor
             binding.etFishingDate.setTextColor(disabledColor)
         } else {
@@ -298,7 +304,7 @@ class AddPointFragment : Fragment() {
     }
 
     private fun showDatePicker() {
-        if (selectedVisibility == "public") return
+        if (selectedVisibility == "public" && !isAdmin) return
 
         val calendar = Calendar.getInstance()
         calendar.timeInMillis = selectedDate

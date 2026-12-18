@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingVertical="8dp">
+
+    <!-- Число дня -->
+    <TextView
+        android:id="@+id/tvDayNumber"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:gravity="center"
+        android:textSize="15sp"
+        android:textColor="#222222"
+        android:background="?attr/selectableItemBackgroundBorderless" />
+
+    <!-- Индикатор активности (точка / бейдж) -->
+    <FrameLayout
+        android:id="@+id/flIndicator"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginTop="4dp"
+        android:visibility="gone">
+
+        <!-- Синий кружок-бейдж -->
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/ivBadgeBg"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:background="#0288D1"
+            android:visibility="gone" />
+
+        <!-- Цифра внутри бейджа -->
+        <TextView
+            android:id="@+id/tvBadgeCount"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:visibility="gone" />
+
+        <!-- Маленькая точка для 1 точки -->
+        <View
+            android:id="@+id/viewDot"
+            android:layout_width="6dp"
+            android:layout_height="6dp"
+            android:layout_gravity="center"
+            android:background="#0288D1"
+            android:visibility="gone" />
+    </FrameLayout>
+
+</LinearLayout>

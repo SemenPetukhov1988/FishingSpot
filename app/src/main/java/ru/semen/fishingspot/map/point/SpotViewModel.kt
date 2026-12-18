@@ -9,6 +9,8 @@ import androidx.lifecycle.switchMap
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import ru.semen.fishingspot.R
+import ru.semen.fishingspot.diary.calendar.DiaryFilterManager
+import ru.semen.fishingspot.diary.calendar.PublicMonthFilterManager
 import ru.semen.fishingspot.map.point.data.FishingSpot
 import ru.semen.fishingspot.map.point.repository.SavedSpotsRepository
 import ru.semen.fishingspot.map.point.repository.SpotAppwriteRepository
@@ -179,7 +181,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
     private fun upsertInLists(spot: FishingSpot) {
         val my = (_mySpots.value ?: emptyList()).filter { it.documentId != spot.documentId }
         _mySpots.value = listOf(spot) + my
@@ -236,7 +237,10 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                 upsertInLists(created)
                 _errorMessage.value = null
 
-                // ✅ РАССЫЛКА ДРУЗЬЯМ (если точка для друзей)
+                // ✅ Инвалидируем кэш дневника и публичных месяцев
+                DiaryFilterManager.clearCache()
+                PublicMonthFilterManager.clearCache()
+
                 if (visibility == "friends") {
                     server.notifyFriendsAboutNewSpot(
                         authorId = finalAuthorId,
@@ -257,12 +261,10 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (!hasNetwork()) return@launch
 
-            // Сначала получаем текущую точку, чтобы знать её название и ID автора
             val currentSpot = _detailsState.value.let { state ->
                 if (state is DetailsState.Content && state.spot.documentId == documentId) state.spot
                 else null
             } ?: run {
-                // Если точки нет в состоянии, пробуем найти в списках
                 (_mySpots.value ?: emptyList()).find { it.documentId == documentId }
             }
 
@@ -279,13 +281,15 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                     isPublicOnMap = newVisibility == "public"
                 )
 
-                // Обновляем UI
                 _detailsState.value = DetailsState.Content(updatedSpot)
                 _currentSpotDetails.value = updatedSpot
                 upsertInLists(updatedSpot)
                 _errorMessage.value = null
 
-                // ✅ ЕСЛИ ВКЛЮЧИЛИ РЕЖИМ "ДЛЯ ДРУЗЕЙ" — ОТПРАВЛЯЕМ УВЕДОМЛЕНИЯ
+                // ✅ Инвалидируем кэш дневника и публичных месяцев
+                DiaryFilterManager.clearCache()
+                PublicMonthFilterManager.clearCache()
+
                 if (newVisibility == "friends") {
                     server.notifyFriendsAboutNewSpot(
                         authorId = updatedSpot.authorId,
@@ -294,7 +298,6 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
                         spotName = updatedSpot.name
                     ).onFailure { e ->
                         Log.e(TAG, "⚠️ Не удалось разослать уведомления друзьям: ${e.message}")
-                        // Не показываем ошибку пользователю, так как статус точки уже сменился
                     }
                 }
             } else {
@@ -319,6 +322,9 @@ class SpotViewModel(application: Application) : AndroidViewModel(application) {
             if (result.isSuccess) {
                 removeFromLists(documentId)
                 _errorMessage.value = null
+                // ✅ Инвалидируем кэш дневника и публичных месяцев
+                DiaryFilterManager.clearCache()
+                PublicMonthFilterManager.clearCache()
             } else {
                 _errorMessage.value = "Ошибка удаления: ${result.exceptionOrNull()?.message}"
             }
