@@ -19,7 +19,9 @@ import java.util.Locale
 
 class CommentsAdapter(
     private val onReplyClick: ((Comment) -> Unit)? = null,
-    private val highlightCommentId: String? = null // ✅ НОВЫЙ ПАРАМЕТР ДЛЯ ПОДСВЕТКИ
+    private val highlightCommentId: String? = null,
+    // ✅ НОВЫЙ КОЛБЭК: клик по аватарке автора комментария → профиль
+    private val onAuthorClick: ((userId: String) -> Unit)? = null
 ) : RecyclerView.Adapter<CommentsAdapter.CommentViewHolder>() {
 
     private var items: List<Comment> = emptyList()
@@ -36,7 +38,6 @@ class CommentsAdapter(
         val tvReviewText: TextView = view.findViewById(R.id.tvReviewText)
         val tvReplyButton: TextView = view.findViewById(R.id.tvReplyButton)
 
-        // Элементы для стиля VK
         val contentContainer: LinearLayout = view.findViewById(R.id.contentContainer)
         val viewThreadLine: View = view.findViewById(R.id.viewThreadLine)
     }
@@ -54,6 +55,13 @@ class CommentsAdapter(
         // Загрузка аватарки
         holder.ivAuthorAvatar.loadUserAvatar(comment.authorAvatarUrl, comment.userId)
         holder.tvAuthorName.text = comment.userName.ifEmpty { "Рыбак" }
+
+        // ✅ КЛИК ПО АВАТАРКЕ АВТОРА → ПРОФИЛЬ
+        holder.ivAuthorAvatar.setOnClickListener {
+            if (comment.userId.isNotBlank()) {
+                onAuthorClick?.invoke(comment.userId)
+            }
+        }
 
         val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
         holder.tvReviewDate.text = dateFormat.format(Date(comment.createdAt))
@@ -90,19 +98,14 @@ class CommentsAdapter(
 
         // ✅ ЛОГИКА ПОДСВЕТКИ И АВТОМАТИЧЕСКОГО ИСЧЕЗНОВЕНИЯ ФОНА
         if (comment.id == highlightCommentId) {
-            // Устанавливаем светло-синий фон (как в VK)
             holder.itemView.setBackgroundColor(Color.parseColor("#E3F2FD"))
 
-            // Через 2 секунды плавно возвращаем прозрачный фон
             holder.itemView.postDelayed({
-                // Проверяем, что ViewHolder всё ещё существует и не переразметился
                 if (holder.bindingAdapterPosition == position) {
                     holder.itemView.setBackgroundColor(Color.TRANSPARENT)
                 }
             }, 2000L)
         } else {
-            // Гарантируем прозрачный фон для всех остальных элементов
-            // (важно из-за переиспользования ViewHolder'ов)
             holder.itemView.setBackgroundColor(Color.TRANSPARENT)
         }
 

@@ -22,6 +22,7 @@ import ru.semen.fishingspot.R
 import ru.semen.fishingspot.friends.adapter.FriendAdapter
 import ru.semen.fishingspot.friends.data.Friend
 import ru.semen.fishingspot.databinding.FragmentUserBinding
+import ru.semen.fishingspot.profile_avatar.EditProfileDialog
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ProfileCache
 import ru.semen.fishingspot.utils.UserSessionManager
@@ -108,13 +109,17 @@ class FishermenFragment : Fragment() {
                     .setPositiveButton("Удалить") { _, _ -> viewModel.removeFriend(friend.id, friend.name) }
                     .setNegativeButton("Отмена", null)
                     .show()
+            },
+            // ✅ НОВЫЙ КОЛБЭК: клик по аватарке → профиль
+            onAvatarClick = { friendId ->
+                EditProfileDialog.newInstance(friendId)
+                    .show(childFragmentManager, "profile")
             }
         )
         binding.rvFriends.layoutManager = LinearLayoutManager(requireContext())
         binding.rvFriends.adapter = adapter
     }
 
-    // ✅ ИСПРАВЛЕНИЕ 1: Убрана авто-перезагрузка списка и добавлена защита от спама тостами
     private fun checkIfStillFriend(friend: Friend) {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -133,7 +138,6 @@ class FishermenFragment : Fragment() {
                         "${friend.name} удалил(а) вас из друзей. Потяните список вниз, чтобы обновить.",
                         Toast.LENGTH_LONG
                     ).show()
-                    // ❌ viewModel.loadFriends() УДАЛЕНА! Пользователь сам обновит свайпом
                 } else {
                     val bundle = Bundle().apply {
                         putString("arg_friend_id", friend.id)
@@ -142,7 +146,6 @@ class FishermenFragment : Fragment() {
                     findNavController().navigate(R.id.friendMapFragment, bundle)
                 }
             } catch (e: Exception) {
-                // ✅ ИСПРАВЛЕНИЕ 2: Мягкая реакция на таймауты сервера
                 val isTimeout = e.message?.contains("timed out", ignoreCase = true) == true ||
                         e.message?.contains("timeout", ignoreCase = true) == true
 

@@ -12,28 +12,57 @@ import android.view.ViewGroup
 import android.view.Window
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CircleCrop
+import kotlinx.coroutines.launch
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.DialogEditProfileBinding
+import ru.semen.fishingspot.friends.FriendsRepository
+import ru.semen.fishingspot.friends.FriendsViewModel
+import ru.semen.fishingspot.profile_avatar.repository.ProfileRepository
+import ru.semen.fishingspot.utils.ProfileCache
+import ru.semen.fishingspot.utils.UserSessionManager
 
 class EditProfileDialog : DialogFragment() {
 
     private var _binding: DialogEditProfileBinding? = null
     private val binding get() = _binding!!
 
-    // ✅ ViewModel привязана к жизненному циклу диалога
     private val viewModel: EditProfileViewModel by viewModels()
+    private val friendsViewModel: FriendsViewModel by activityViewModels()
 
-    // Лаунчер выбора фото из галереи
+    private var targetUserId: String? = null
+    private var isOwnProfile: Boolean = true
+    private var targetUserName: String = "Рыбак"
+
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
             viewModel.uploadAvatar(requireContext(), uri)
         }
+    }
+
+    companion object {
+        private const val ARG_USER_ID = "userId"
+
+        fun newInstance(userId: String? = null): EditProfileDialog {
+            return EditProfileDialog().apply {
+                arguments = Bundle().apply {
+                    if (userId != null) putString(ARG_USER_ID, userId)
+                }
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        targetUserId = arguments?.getString(ARG_USER_ID)
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -63,7 +92,27 @@ class EditProfileDialog : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // ✅ Клик по большой аватарке → открытие галереи
+        val currentUserId = UserSessionManager.getCurrentUserId(requireContext())
+        isOwnProfile = targetUserId == null || targetUserId == currentUserId
+
+        binding.btnCloseDialog.setOnClickListener { dismiss() }
+
+        if (isOwnProfile) {
+            setupOwnProfile(currentUserId)
+        } else {
+            setupOtherProfile()
+        }
+    }
+
+    // ============================================================================================
+    // ✅ СВОЙ ПРОФИЛЬ (редактирование)
+    // ============================================================================================
+
+    private fun setupOwnProfile(currentUserId: String?) {
+        currentUserId?.let { userId ->
+            loadAvatarAndNickname(userId, isOwn = true)
+        }
+
         binding.ivProfileAvatarLarge.apply {
             isClickable = true
             setOnClickListener {
@@ -71,59 +120,155 @@ class EditProfileDialog : DialogFragment() {
             }
         }
 
-        // Закрытие диалога
-        binding.btnCloseDialog.setOnClickListener { dismiss() }
+        binding.tvPhotoHint.visibility = View.VISIBLE
 
-        // Кнопка сохранения (пока просто закрывает, т.к. никнейм ещё не реализован)
+        binding.btnSaveProfile.text = "Сохранить изменения"
         binding.btnSaveProfile.setOnClickListener { dismiss() }
 
-        // ✅ Реакция на состояние загрузки
         viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
             binding.btnSaveProfile.isEnabled = !loading
             binding.btnSaveProfile.text = if (loading) "Загрузка..." else "Сохранить изменения"
-
-            // Блокируем клик по аватарке во время загрузки, чтобы не запустить вторую
             binding.ivProfileAvatarLarge.isClickable = !loading
         }
 
-        // ✅ Реакция на результат загрузки
         viewModel.uploadResult.observe(viewLifecycleOwner) { result ->
             result.onSuccess { url ->
                 Log.d("AVATAR_DIALOG", "🖼️ Загрузка в ImageView: $url")
-
-                // ✅ Используем application context для надежности внутри DialogFragment
                 Glide.with(requireContext().applicationContext)
                     .load(url)
                     .transform(CircleCrop())
                     .placeholder(R.drawable.bg_avatar_shape)
                     .error(R.drawable.bg_avatar_shape)
-                    .listener(object :
-                        com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
-                        override fun onLoadFailed(
-                            e: com.bumptech.glide.load.engine.GlideException?,
-                            model: Any?,
-                            target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>?,
-                            isFirstResource: Boolean
-                        ): Boolean {
-                            Log.e("AVATAR_DIALOG", "❌ Glide ошибка: ${e?.message}")
-                            return false
-                        }
-
-                        override fun onResourceReady(
-                            resource: android.graphics.drawable.Drawable?,
-                            model: Any?,
-                            target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>?,
-                            dataSource: com.bumptech.glide.load.DataSource?,
-                            isFirstResource: Boolean
-                        ): Boolean {
-                            Log.d("AVATAR_DIALOG", "✅ Glide успешно загрузил!")
-                            return false
-                        }
-                    })
                     .into(binding.ivProfileAvatarLarge)
-
                 Toast.makeText(requireContext(), "Аватарка обновлена!", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    // ============================================================================================
+    // ✅ ЧУЖОЙ ПРОФИЛЬ (просмотр + друг)
+    // ============================================================================================
+
+    private fun setupOtherProfile() {
+        binding.ivProfileAvatarLarge.isClickable = false
+        binding.ivProfileAvatarLarge.setOnClickListener(null)
+
+        binding.tvPhotoHint.visibility = View.GONE
+
+        binding.etNickname.isEnabled = false
+        binding.etNickname.isFocusable = false
+        binding.etNickname.isClickable = false
+
+        val userId = targetUserId
+        if (userId.isNullOrEmpty()) {
+            binding.etNickname.setText("Рыбак")
+            binding.btnSaveProfile.text = "Добавить в друзья"
+            binding.btnSaveProfile.isEnabled = false
+            return
+        }
+
+        loadAvatarAndNickname(userId, isOwn = false)
+        refreshFriendButton(userId)
+    }
+
+    private fun refreshFriendButton(userId: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val status = friendsViewModel.getFriendRequestStatus(userId)
+            if (_binding == null) return@launch
+
+            when (status) {
+                is FriendsRepository.FriendRequestStatus.Friend -> {
+                    binding.btnSaveProfile.isEnabled = true
+                    binding.btnSaveProfile.text = "Убрать из друзей"
+                    binding.btnSaveProfile.setOnClickListener {
+                        confirmRemoveFriend(userId)
+                    }
+                }
+                is FriendsRepository.FriendRequestStatus.Incoming -> {
+                    binding.btnSaveProfile.isEnabled = true
+                    binding.btnSaveProfile.text = "Принять заявку"
+                    binding.btnSaveProfile.setOnClickListener {
+                        friendsViewModel.acceptFriendRequest(userId, status.messageId)
+                        dismiss()
+                    }
+                }
+                is FriendsRepository.FriendRequestStatus.Outgoing -> {
+                    binding.btnSaveProfile.isEnabled = false
+                    binding.btnSaveProfile.text = "Заявка отправлена"
+                }
+                is FriendsRepository.FriendRequestStatus.None -> {
+                    binding.btnSaveProfile.isEnabled = true
+                    binding.btnSaveProfile.text = "Добавить в друзья"
+                    binding.btnSaveProfile.setOnClickListener {
+                        friendsViewModel.sendFriendRequest(userId, targetUserName)
+                        // ✅ ЕДИНСТВЕННЫЙ ТОСТ: подтверждение отправки заявки
+                        Toast.makeText(requireContext(), "Заявка отправлена", Toast.LENGTH_SHORT).show()
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun confirmRemoveFriend(userId: String) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Убрать из друзей?")
+            .setMessage("Вы уверены, что хотите убрать $targetUserName из друзей?")
+            .setPositiveButton("Убрать") { _, _ ->
+                friendsViewModel.removeFriend(userId, targetUserName)
+                dismiss()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    // ============================================================================================
+    // ✅ ОБЩИЙ МЕТОД: загрузка аватарки и никнейма (кэш → репозиторий)
+    // ============================================================================================
+
+    private fun loadAvatarAndNickname(userId: String, isOwn: Boolean) {
+        val cachedAvatar = ProfileCache.getAvatar(userId)
+        if (!cachedAvatar.isNullOrEmpty()) {
+            Glide.with(requireContext().applicationContext)
+                .load(cachedAvatar)
+                .transform(CircleCrop())
+                .placeholder(R.drawable.bg_avatar_shape)
+                .error(R.drawable.bg_avatar_shape)
+                .into(binding.ivProfileAvatarLarge)
+        } else {
+            binding.ivProfileAvatarLarge.setImageResource(R.drawable.bg_avatar_shape)
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            ProfileRepository.getUsersByIds(listOf(userId))
+                .onSuccess { users ->
+                    val user = users.firstOrNull()
+                    if (user == null) {
+                        if (!isOwn) binding.etNickname.setText("Рыбак")
+                        return@onSuccess
+                    }
+
+                    if (!isOwn) {
+                        targetUserName = user.name
+                    }
+
+                    binding.etNickname.setText(user.name)
+
+                    val avatarUrl = user.avatarUrl ?: ProfileCache.getAvatar(userId)
+                    if (!avatarUrl.isNullOrEmpty()) {
+                        ProfileCache.putAll(mapOf(userId to avatarUrl))
+                        Glide.with(requireContext().applicationContext)
+                            .load(avatarUrl)
+                            .transform(CircleCrop())
+                            .placeholder(R.drawable.bg_avatar_shape)
+                            .error(R.drawable.bg_avatar_shape)
+                            .into(binding.ivProfileAvatarLarge)
+                    }
+                }
+                .onFailure { e ->
+                    Log.e("PROFILE_DIALOG", "❌ Ошибка загрузки пользователя: ${e.message}")
+                    if (!isOwn) binding.etNickname.setText("Рыбак")
+                }
         }
     }
 

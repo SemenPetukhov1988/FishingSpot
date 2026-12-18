@@ -13,6 +13,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ru.semen.fishingspot.databinding.FragmentCommentsBottomSheetBinding
+import ru.semen.fishingspot.profile_avatar.EditProfileDialog
 
 class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
@@ -22,7 +23,6 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private val commentViewModel: CommentViewModel by activityViewModels()
     private var replyingToCommentId: String? = null
 
-    // ✅ НОВОЕ: ID комментария для подсветки (теперь берется из уведомления)
     private var highlightCommentId: String? = null
 
     companion object {
@@ -55,13 +55,16 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val spotId = arguments?.getString(ARG_SPOT_ID) ?: ""
-        // ✅ СЧИТЫВАЕМ ID ПОДСВЕТКИ ИЗ АРГУМЕНТОВ
         highlightCommentId = arguments?.getString(ARG_HIGHLIGHT_COMMENT_ID)
 
-        // ✅ Передаем highlightCommentId в адаптер
         val adapter = CommentsAdapter(
             onReplyClick = { comment -> startReplyMode(comment.id, comment.userName) },
-            highlightCommentId = highlightCommentId
+            highlightCommentId = highlightCommentId,
+            // ✅ НОВЫЙ КОЛБЭК: клик по аватарке автора комментария → профиль
+            onAuthorClick = { userId ->
+                EditProfileDialog.newInstance(userId)
+                    .show(childFragmentManager, "profile")
+            }
         )
 
         binding.rvComments.layoutManager = LinearLayoutManager(requireContext())
@@ -71,7 +74,6 @@ class CommentsBottomSheetDialogFragment : BottomSheetDialogFragment() {
             adapter.submitList(list)
             updateEmptyState(list.size)
 
-            // ✅ После загрузки данных выполняем скролл к нужному комментарию
             if (!highlightCommentId.isNullOrEmpty()) {
                 val position = list.indexOfFirst { it.id == highlightCommentId }
                 if (position != -1) {

@@ -3,7 +3,7 @@
 
     <item
         android:id="@+id/nav_my_places"
-        android:icon="@drawable/nav_my_places_selector"
+        android:icon="@drawable/c5b51a86ac8c599fd555cce7eddb8b90"
         android:title="Мои места"
 
 
@@ -11,20 +11,20 @@
 
     <item
         android:id="@+id/nav_global_map"
-        android:icon="@drawable/global_plase_celektor"
+        android:icon="@drawable/map"
         android:title="Общая карта" />
 
     <item
         android:id="@+id/nav_stats"
-        android:icon="@drawable/stat_selector"
-        android:title="Статистика" />
+        android:icon="@drawable/messages"
+        android:title="Сообщения" />
 
     <item
         android:id="@+id/nav_fishermen"
-        android:icon="@drawable/fisher_selector"
-        android:title="Рыболовы" />
+        android:icon="@drawable/______"
+        android:title="Друзья" />
     <item
         android:id="@+id/nav_feed"
-        android:icon="@drawable/menu_24dp_000000_fill0_wght400_grad0_opsz24__1_"
+        android:icon="@drawable/feed"
     android:title="Лента" />
 </menu>

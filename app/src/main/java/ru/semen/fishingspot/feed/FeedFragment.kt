@@ -8,15 +8,10 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.google.gson.JsonObject
 import io.appwrite.models.RealtimeSubscription
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
-
 import ru.semen.fishingspot.databinding.FragmentFeedBinding
-import ru.semen.fishingspot.feed.SpotMapPreviewDialog
 import ru.semen.fishingspot.map.point.comment.CommentsBottomSheetDialogFragment
+import ru.semen.fishingspot.profile_avatar.EditProfileDialog
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ProfileCache
 
@@ -28,7 +23,6 @@ class FeedFragment : Fragment() {
     private val feedViewModel: FeedViewModel by viewModels()
     private lateinit var adapter: FeedAdapter
 
-    // ✅ Активная подписка Realtime
     private var realtimeSubscription: RealtimeSubscription? = null
 
     override fun onCreateView(
@@ -53,13 +47,16 @@ class FeedFragment : Fragment() {
             onCommentsClick = { spotId ->
                 CommentsBottomSheetDialogFragment.newInstance(spotId)
                     .show(childFragmentManager, "comments")
+            },
+            // ✅ НОВЫЙ КОЛБЭК: клик по аватарке автора → профиль
+            onAuthorClick = { authorId ->
+                EditProfileDialog.newInstance(authorId)
+                    .show(childFragmentManager, "profile")
             }
         )
 
         binding.rvFeed.adapter = adapter
 
-        // ✅ Реактивное обновление: кэш → адаптер
-        // (срабатывает и на putAvatar из Realtime, и после смены своей аватарки)
         ProfileCache.avatarUpdated.observe(viewLifecycleOwner) {
             adapter.notifyDataSetChanged()
         }
@@ -93,14 +90,12 @@ class FeedFragment : Fragment() {
     private fun startRealtimeAvatarUpdates() {
         realtimeSubscription?.close()
 
-        // ✅ Подписка на изменения коллекции пользователей
         realtimeSubscription = AppwriteManager.realtime.subscribe(
             channels = arrayOf(
                 "databases.6ad5021a0029a2c88786.collections.6ad5022b003770d2864c.documents"
             )
         ) { message ->
             Log.d("REALTIME_DEBUG", "ЛЮБОЕ СОБЫТИЕ: ${message.events}")
-
             val data = message.payload as? Map<*, *>
             Log.d("REALTIME_DEBUG", "payload = ${message.payload}")
 
@@ -114,8 +109,6 @@ class FeedFragment : Fragment() {
                 }
             }
         }
-
-
     }
 
     private fun stopRealtimeAvatarUpdates() {

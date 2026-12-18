@@ -11,15 +11,20 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import com.bumptech.glide.Glide
+import kotlinx.coroutines.launch
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.FragmentSpotDetailsBinding
 import ru.semen.fishingspot.map.point.comment.CommentViewModel
 import ru.semen.fishingspot.map.point.comment.CommentsBottomSheetDialogFragment
 import ru.semen.fishingspot.map.point.data.FishingSpot
+import ru.semen.fishingspot.profile_avatar.EditProfileDialog
+import ru.semen.fishingspot.profile_avatar.repository.ProfileRepository
 import ru.semen.fishingspot.utils.NetworkMonitor
+import ru.semen.fishingspot.utils.ProfileCache
 import ru.semen.fishingspot.utils.UserSessionManager
 import ru.semen.fishingspot.utils.loadUserAvatar
 import java.text.SimpleDateFormat
@@ -107,7 +112,6 @@ class SpotDetailsFragment : Fragment() {
             Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
         }
 
-        // ✅ ГЛАВНАЯ ПРАВКА: наблюдаем за detailsState вместо currentSpotDetails.
         spotViewModel.detailsState.observe(viewLifecycleOwner) { state ->
             if (_binding == null) return@observe
             when (state) {
@@ -117,14 +121,12 @@ class SpotDetailsFragment : Fragment() {
                     binding.progressBar.visibility = View.GONE
                     render(state.spot)
 
-                    // Логика автооткрытия шторки при переходе из уведомления
                     if (!highlightCommentId.isNullOrEmpty()) {
                         CommentsBottomSheetDialogFragment.newInstance(
                             spotId = state.spot.documentId,
                             highlightCommentId = highlightCommentId
                         ).show(childFragmentManager, "comments_auto_open")
 
-                        // Сбрасываем флаг, чтобы не открывать повторно при повороте экрана
                         highlightCommentId = null
                     }
                 }
@@ -141,10 +143,17 @@ class SpotDetailsFragment : Fragment() {
             currentSpot?.let { render(it) }
         }
 
+        ProfileCache.avatarUpdated.observe(viewLifecycleOwner) { updatedUserId ->
+            val spot = currentSpot ?: return@observe
+            Log.d(TAG, "🔄 avatarUpdated: updatedUserId=$updatedUserId, authorId=${spot.authorId}")
+            if (!updatedUserId.isNullOrEmpty() && updatedUserId == spot.authorId) {
+                binding.ivAuthorAvatar.loadUserAvatar(spot.authorAvatarUrl, spot.authorId)
+            }
+        }
+
         spotViewModel.loadSpotDetails(documentId)
     }
 
-    // ✅ НОВЫЙ МЕТОД: состояние загрузки — убираем всё, что могло бы мелькнуть
     private fun showLoadingState() {
         currentSpot = null
         binding.ivSpotPhoto.visibility = View.GONE
@@ -173,7 +182,21 @@ class SpotDetailsFragment : Fragment() {
         binding.tvCatchWeight.text = weightText(spot.catchWeight)
 
         binding.tvAuthorName.text = if (isAuthor) "Вы (Автор)" else spot.authorName
+
+        // ✅ ЛОГИ: что пришло в модель и что в кэше
+        Log.d(TAG, "🖼️ render: authorAvatarUrl='${spot.authorAvatarUrl}', cache='${ProfileCache.getAvatar(spot.authorId)}'")
         binding.ivAuthorAvatar.loadUserAvatar(spot.authorAvatarUrl, spot.authorId)
+
+        if (spot.authorAvatarUrl.isNullOrEmpty() && ProfileCache.getAvatar(spot.authorId).isNullOrEmpty()) {
+            fetchAuthorAvatar(spot.authorId)
+        }
+
+        binding.ivAuthorAvatar.setOnClickListener {
+            if (spot.authorId.isNotBlank()) {
+                EditProfileDialog.newInstance(spot.authorId)
+                    .show(childFragmentManager, "profile")
+            }
+        }
 
         binding.tvFishingDate.text = "📅 Рыбалка: " +
                 SimpleDateFormat("dd MMMM yyyy", Locale("ru")).format(Date(spot.createdAt))
@@ -197,14 +220,38 @@ class SpotDetailsFragment : Fragment() {
         val canManage = online && isAuthor
         binding.btnDeleteSpot.visibility = if (canManage) View.VISIBLE else View.GONE
 
-        // ✅ ЛОГИКА ДЛЯ КНОПКИ ДРУЗЕЙ (ОСТАЛАСЬ БЕЗ ИЗМЕНЕНИЙ)
         binding.btnToggleFriendsVisibility.visibility = if (canManage && spot.visibility != "public") View.VISIBLE else View.GONE
         binding.btnToggleFriendsVisibility.text = if (spot.visibility == "friends") " Скрыть от друзей" else "👥 Показать точку друзьям"
 
-        // ✅ КНОПКА ПУБЛИЧНОСТИ УДАЛЕНА ИЗ ЛОГИКИ (ВСЕГДА СКРЫТА)
         binding.btnTogglePublicMap.visibility = View.GONE
 
         updateFavoriteButton()
+    }
+
+    private fun fetchAuthorAvatar(authorId: String) {
+        if (authorId.isBlank()) return
+        if (ProfileCache.isBeingFetched(authorId)) {
+            Log.d(TAG, "⏭️ fetchAuthorAvatar: уже запрашивается $authorId")
+            return
+        }
+
+        Log.d(TAG, "📡 fetchAuthorAvatar: запрашиваем $authorId")
+        ProfileCache.markFetching(authorId)
+        viewLifecycleOwner.lifecycleScope.launch {
+            ProfileRepository.getUsersByIds(listOf(authorId))
+                .onSuccess { users ->
+                    val user = users.firstOrNull()
+                    val url = user?.avatarUrl
+                    Log.d(TAG, "📥 fetchAuthorAvatar ответ: user=${user?.name}, url='$url'")
+                    if (!url.isNullOrEmpty()) {
+                        ProfileCache.putAvatar(authorId, url)
+                    }
+                }
+                .onFailure { e ->
+                    Log.w(TAG, "⚠️ Не удалось загрузить аватарку автора: ${e.message}")
+                }
+            ProfileCache.unmarkFetching(authorId)
+        }
     }
 
     private fun updateFavoriteButton() {
@@ -229,7 +276,6 @@ class SpotDetailsFragment : Fragment() {
         }
     }
 
-    // УМНАЯ ЛОГИКА КНОПКИ НАЗАД
     private fun setupClickListeners() {
         binding.btnBack.setOnClickListener {
             val navController = findNavController()
@@ -286,8 +332,6 @@ class SpotDetailsFragment : Fragment() {
                 spotViewModel.updateSpotVisibility(spot.documentId, target)
             }
         }
-
-        // ✅ ОБРАБОТЧИК КЛИКА ДЛЯ btnTogglePublicMap УДАЛЕН
 
         binding.btnSaveToLocal.setOnClickListener {
             val spot = currentSpot ?: return@setOnClickListener

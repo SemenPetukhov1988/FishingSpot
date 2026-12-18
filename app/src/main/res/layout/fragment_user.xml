@@ -84,7 +84,7 @@
             android:layout_margin="24dp"
             android:contentDescription="Добавить друга"
             android:src="@android:drawable/ic_input_add"
-            app:backgroundTint="#4C9AFF"
+            app:backgroundTint="#0288D1"
             app:tint="@android:color/white" />
 
     </LinearLayout>

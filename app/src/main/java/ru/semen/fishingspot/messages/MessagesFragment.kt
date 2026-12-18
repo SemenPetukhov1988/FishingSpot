@@ -43,6 +43,7 @@ import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
 import ru.semen.fishingspot.messages.notifikation.SpotRecommendationMapDialog
 import ru.semen.fishingspot.messages.notifikation.gofishing.ViewSpotMapDialog
 import ru.semen.fishingspot.offline.util.DraftSpotStorage
+import ru.semen.fishingspot.profile_avatar.EditProfileDialog
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ImageUtils
 import ru.semen.fishingspot.utils.NetworkMonitor
@@ -71,7 +72,6 @@ class MessagesFragment : Fragment() {
 
     private var scrollToTopOnNextUpdate = true
 
-    // ✅ ДЛЯ СОХРАНЕНИЯ ПОЗИЦИИ СКРОЛЛА
     private var savedScrollPosition: Int = 0
     private var savedScrollOffset: Int = 0
     private var shouldRestoreScroll: Boolean = false
@@ -164,14 +164,19 @@ class MessagesFragment : Fragment() {
     private fun setupAdapter() {
         adapter = MessagesAdapter(
             onSenderClick = { item ->
-                val name = when (item) {
-                    is SimpleMessageItem -> item.message.senderName
-                    is AnchorGroupItem -> item.anchor.userName
-                    is GoingFishingAnchorItem -> item.anchor.userName
-                    is AnchorNotificationItem -> item.message.senderName
-                    is AnchorReplyNotificationItem -> item.notification.senderName
+                val senderId = when (item) {
+                    is SimpleMessageItem -> item.message.senderId
+                    is AnchorGroupItem -> item.anchor.userId
+                    is GoingFishingAnchorItem -> item.anchor.userId
+                    is AnchorNotificationItem -> item.message.senderId
+                    is AnchorReplyNotificationItem -> item.reply?.senderId ?: item.notification.senderId
                 }
-                Toast.makeText(requireContext(), "Профиль: $name", Toast.LENGTH_SHORT).show()
+                if (senderId.isNullOrBlank()) {
+                    Toast.makeText(requireContext(), "Не удалось открыть профиль", Toast.LENGTH_SHORT).show()
+                } else {
+                    EditProfileDialog.newInstance(senderId)
+                        .show(childFragmentManager, "profile")
+                }
             },
             onShowMapClick = { item ->
                 when (item) {
@@ -223,7 +228,6 @@ class MessagesFragment : Fragment() {
                 when (item) {
                     is SimpleMessageItem -> {
                         if (item.message.type == MessageTypeV2.DRAFT_SPOT) {
-                            // ✅ Черновик — локальный, помечаем через ViewModel (обновляет _uiState + DraftSpotStorage)
                             messagesViewModel.markDraftAsRead(item.message.id)
                         } else {
                             messagesViewModel.markMessageAsRead(item.message.id)
@@ -255,6 +259,11 @@ class MessagesFragment : Fragment() {
             },
             onShowDraftOnMap = { draftId ->
                 showDraftOnMap(draftId)
+            },
+            // ✅ НОВЫЙ КОЛБЭК: клик по аватарке ответа на якорь → профиль автора ответа
+            onReplyAuthorClick = { senderId ->
+                EditProfileDialog.newInstance(senderId)
+                    .show(childFragmentManager, "profile")
             }
         )
 

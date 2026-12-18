@@ -83,6 +83,6 @@
         android:layout_margin="16dp"
         android:src="@drawable/add_24dp_000000_fill0_wght400_grad0_opsz24__1_"
         app:tint="#FFFFFF"
-        app:backgroundTint="#1976D2"/>
+        app:backgroundTint="#0288D1"/>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

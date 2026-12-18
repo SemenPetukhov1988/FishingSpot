@@ -43,7 +43,8 @@ class MessagesAdapter(
     private val onMarkAsRead: ((FeedItem) -> Unit)? = null,
     private val onOpenSpotDetails: ((spotId: String, highlightCommentId: String?) -> Unit)? = null,
     private val onPublishDraft: ((draftId: String) -> Unit)? = null,
-    private val onShowDraftOnMap: ((draftId: String) -> Unit)? = null
+    private val onShowDraftOnMap: ((draftId: String) -> Unit)? = null,
+    private val onReplyAuthorClick: ((senderId: String) -> Unit)? = null
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -108,7 +109,6 @@ class MessagesAdapter(
             val msg = item.message
             binding.ivMessageIcon.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
-            // ✅ Скрываем все кнопки по умолчанию
             binding.btnViewSpotDetails.isVisible = false
             binding.btnDraftOnMap.isVisible = false
             binding.btnMarkAsRead.isVisible = false
@@ -185,11 +185,9 @@ class MessagesAdapter(
 
                     val draftId = msg.relatedSpotId
                     if (!draftId.isNullOrBlank()) {
-                        // Кнопка "Опубликовать"
                         binding.btnViewSpotDetails.isVisible = true
                         binding.btnViewSpotDetails.text = "Опубликовать"
                         binding.btnViewSpotDetails.setOnClickListener {
-                            // ✅ Помечаем черновик прочитанным при взаимодействии
                             if (!msg.isRead) {
                                 fadeOutView(binding.viewUnreadIndicator)
                                 onMarkAsRead?.invoke(item)
@@ -197,10 +195,8 @@ class MessagesAdapter(
                             onPublishDraft?.invoke(draftId)
                         }
 
-                        // Кнопка "Показать на карте"
                         binding.btnDraftOnMap.isVisible = true
                         binding.btnDraftOnMap.setOnClickListener {
-                            // ✅ Помечаем черновик прочитанным при взаимодействии
                             if (!msg.isRead) {
                                 fadeOutView(binding.viewUnreadIndicator)
                                 onMarkAsRead?.invoke(item)
@@ -227,7 +223,6 @@ class MessagesAdapter(
                     fadeOutView(binding.viewUnreadIndicator)
                     onMarkAsRead?.invoke(item)
                 }
-                // ✅ Для черновика не вызываем onSenderClick (не показываем Toast «Профиль»)
                 if (msg.type != MessageTypeV2.DRAFT_SPOT) {
                     onSenderClick?.invoke(item)
                 }
@@ -277,9 +272,10 @@ class MessagesAdapter(
                 binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
             }
 
-            binding.root.setOnClickListener {
-                onSenderClick?.invoke(item)
-            }
+            // ✅ Клик по карточке якоря убран (это мой якорь — переход на мой профиль не нужен).
+            // Клик по аватарке ответа работает через createReplyView → onReplyAuthorClick.
+            binding.root.setOnClickListener(null)
+            binding.root.isClickable = false
         }
     }
 
@@ -305,9 +301,9 @@ class MessagesAdapter(
                 onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
             }
 
-            binding.root.setOnClickListener {
-                onSenderClick?.invoke(item)
-            }
+            // ✅ Клик по карточке якоря убран.
+            binding.root.setOnClickListener(null)
+            binding.root.isClickable = false
         }
     }
 
@@ -457,7 +453,14 @@ class MessagesAdapter(
         return if (reply.type == ReplyType.SPOT_REC) {
             LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_spot_recommendation_reply, parent, false).apply {
-                    findViewById<ImageView>(R.id.ivRecAvatar).loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
+                    val avatar = findViewById<ImageView>(R.id.ivRecAvatar)
+                    avatar.loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
+                    avatar.setOnClickListener {
+                        if (reply.senderId.isNotBlank()) {
+                            onReplyAuthorClick?.invoke(reply.senderId)
+                        }
+                    }
+
                     val recTextView = findViewById<TextView>(R.id.tvRecText)
                     val fullText = "${reply.senderName}: ${reply.replyText}"
                     val spannable = SpannableString(fullText)
@@ -475,7 +478,13 @@ class MessagesAdapter(
                 .inflate(R.layout.item_reply_signal, parent, false).apply {
                     val tvText = findViewById<TextView>(R.id.tvReplyText)
                     val tvTime = findViewById<TextView>(R.id.tvReplyTime)
-                    findViewById<ImageView>(R.id.ivReplyAvatar).loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
+                    val avatar = findViewById<ImageView>(R.id.ivReplyAvatar)
+                    avatar.loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
+                    avatar.setOnClickListener {
+                        if (reply.senderId.isNotBlank()) {
+                            onReplyAuthorClick?.invoke(reply.senderId)
+                        }
+                    }
                     tvText.text = when (reply.type) {
                         ReplyType.WISH -> "${reply.senderName} пожелал хорошей рыбалки! 🎣"
                         ReplyType.ADVICE -> "${reply.senderName}: \"${reply.replyText}\""

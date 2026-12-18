@@ -21,10 +21,14 @@ class FriendsRepository(private val context: Context) {
     private val currentUserId: String?
         get() = UserSessionManager.getCurrentUserId(context)
 
-    /**
-     * Получаем список друзей с батч-загрузкой профилей
-     * ✅ ТЕПЕРЬ АВАТАРКИ ПЕРЕДАЮТСЯ ПРЯМО В МОДЕЛЬ FRIEND
-     */
+    // ✅ НОВОЕ: статус заявки в друзья
+    sealed class FriendRequestStatus {
+        object None : FriendRequestStatus()                                   // не друг, заявок нет
+        object Friend : FriendRequestStatus()                                 // уже друг
+        data class Incoming(val messageId: String) : FriendRequestStatus()    // он мне прислал заявку
+        data class Outgoing(val messageId: String) : FriendRequestStatus()    // я ему прислал заявку
+    }
+
     suspend fun getFriends(): List<Friend> = withContext(Dispatchers.IO) {
         val userId = currentUserId ?: return@withContext emptyList()
 
@@ -43,27 +47,23 @@ class FriendsRepository(private val context: Context) {
 
             Log.d("FRIENDS_REPO", "📥 Запрашиваем профили для ${friendIds.size} друзей...")
 
-            // 1. Загружаем полные профили (включая avatarUrl)
             var friendsMap = mapOf<String, User>()
             ProfileRepository.getUsersByIds(friendIds).onSuccess { users ->
-                // ✅ Наполняем кэш для страховки (другие экраны)
                 ProfileCache.putAll(users.associate { it.id to it.avatarUrl })
                 friendsMap = users.associateBy { it.id }
                 Log.d("FRIENDS_REPO", "✅ Кэш профилей друзей обновлен")
             }
 
-            // 2. Создаем список друзей С УЖЕ ЗАГРУЖЕННЫМИ АВАТАРКАМИ
             val friendsList = mutableListOf<Friend>()
             for (id in friendIds) {
                 val user = friendsMap[id]
                 if (user != null) {
-                    // ✅ ПЕРЕДАЕМ AVATARURL ПРЯМО В КОНСТРУКТОР
                     friendsList.add(
                         Friend(
                             id = user.id,
                             name = user.name,
                             status = "В друзьях",
-                            avatarUrl = user.avatarUrl // <--- ВОТ ГЛАВНОЕ ИЗМЕНЕНИЕ
+                            avatarUrl = user.avatarUrl
                         )
                     )
                 } else {
@@ -78,10 +78,6 @@ class FriendsRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Поиск пользователей по никнейму
-     * ✅ ДОБАВЛЕНО ЧТЕНИЕ AVATARURL ДЛЯ РЕЗУЛЬТАТОВ ПОИСКА
-     */
     suspend fun searchUsers(query: String): List<User> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
 
@@ -108,7 +104,6 @@ class FriendsRepository(private val context: Context) {
                     User(
                         id = doc.id,
                         name = nickname,
-                        // ✅ ЧИТАЕМ АВАТАРКУ ПРИ ПОИСКЕ
                         avatarUrl = doc.data["avatarUrl"] as? String,
                         isAlreadyFriend = myFriends.contains(doc.id)
                     )
@@ -120,16 +115,10 @@ class FriendsRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Отправка заявки в друзья — создаёт документ в user_messages_v2
-     * ✅ ДОБАВЛЕНО ПОЛЕ SENDERAVATARURL В СООБЩЕНИЕ
-     */
     suspend fun sendFriendRequest(friendId: String, friendName: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             val myId = currentUserId ?: return@withContext Result.failure(Exception("Не авторизован"))
             val myName = UserSessionManager.getCurrentNickname(context) ?: "Рыбак"
-
-            // ✅ ПОЛУЧАЕМ СВОЮ АВАТАРКУ ДЛЯ ОТПРАВКИ В СООБЩЕНИИ
             val myAvatarUrl = ProfileCache.getAvatar(myId)
 
             try {
@@ -140,11 +129,10 @@ class FriendsRepository(private val context: Context) {
                     return@withContext Result.failure(Exception("Вы уже друзья!"))
                 }
 
-                // ✅ ПРАВИЛЬНЫЕ ПОЛЯ ДЛЯ user_messages_v2 + АВАТАРКА
                 val messageData = mapOf(
                     "senderId" to myId,
                     "senderName" to myName,
-                    "senderAvatarUrl" to myAvatarUrl, // <--- НОВОЕ ПОЛЕ
+                    "senderAvatarUrl" to myAvatarUrl,
                     "recipientId" to friendId,
                     "type" to "NEW_FRIEND",
                     "anchorId" to "",
@@ -169,16 +157,10 @@ class FriendsRepository(private val context: Context) {
             }
         }
 
-    /**
-     * Принятие заявки в друзья — взаимное добавление + уведомление отправителю
-     * ✅ ДОБАВЛЕНО ПОЛЕ SENDERAVATARURL В УВЕДОМЛЕНИЕ
-     */
     suspend fun acceptFriendRequest(friendId: String, messageId: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             val myId = currentUserId ?: return@withContext Result.failure(Exception("Не авторизован"))
             val myName = UserSessionManager.getCurrentNickname(context) ?: "Рыбак"
-
-            // ✅ ПОЛУЧАЕМ СВОЮ АВАТАРКУ ДЛЯ УВЕДОМЛЕНИЯ
             val myAvatarUrl = ProfileCache.getAvatar(myId)
 
             try {
@@ -194,11 +176,10 @@ class FriendsRepository(private val context: Context) {
                 AppwriteManager.databases.updateDocument(DB_ID, USERS_COL_ID, myId, mapOf("friends" to myFriends))
                 AppwriteManager.databases.updateDocument(DB_ID, USERS_COL_ID, friendId, mapOf("friends" to friendFriends))
 
-                // ✅ УВЕДОМЛЕНИЕ ОТПРАВИТЕЛЮ С АВАТАРКОЙ
                 val notificationData = mapOf(
                     "senderId" to myId,
                     "senderName" to myName,
-                    "senderAvatarUrl" to myAvatarUrl, // <--- НОВОЕ ПОЛЕ
+                    "senderAvatarUrl" to myAvatarUrl,
                     "recipientId" to friendId,
                     "type" to "FRIEND_ACCEPTED",
                     "anchorId" to "",
@@ -215,7 +196,6 @@ class FriendsRepository(private val context: Context) {
                     data = notificationData
                 )
 
-                // Удаляем исходную заявку
                 AppwriteManager.databases.deleteDocument(DB_ID, MESSAGES_COL_ID, messageId)
 
                 Log.d("FRIENDS_REPO", "✅ Дружба принята, заявка удалена")
@@ -226,9 +206,6 @@ class FriendsRepository(private val context: Context) {
             }
         }
 
-    /**
-     * Удаление из друзей (взаимное)
-     */
     suspend fun removeFriend(friendId: String): Result<Boolean> = withContext(Dispatchers.IO) {
         val myId = currentUserId ?: return@withContext Result.failure(Exception("Не авторизован"))
 
@@ -248,6 +225,50 @@ class FriendsRepository(private val context: Context) {
             Result.success(true)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    // ✅ НОВЫЙ МЕТОД: статус заявки в друзья
+    suspend fun getFriendRequestStatus(targetUserId: String): FriendRequestStatus = withContext(Dispatchers.IO) {
+        val myId = currentUserId ?: return@withContext FriendRequestStatus.None
+        try {
+            // 1. Друг?
+            val myDoc = AppwriteManager.databases.getDocument(DB_ID, USERS_COL_ID, myId)
+            val myFriends = (myDoc.data["friends"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+            if (myFriends.contains(targetUserId)) return@withContext FriendRequestStatus.Friend
+
+            // 2. Входящая заявка (от targetUserId ко мне)
+            val incoming = AppwriteManager.databases.listDocuments(
+                DB_ID, MESSAGES_COL_ID,
+                listOf(
+                    Query.equal("recipientId", myId),
+                    Query.equal("senderId", targetUserId),
+                    Query.equal("type", "NEW_FRIEND"),
+                    Query.limit(1)
+                )
+            )
+            if (incoming.documents.isNotEmpty()) {
+                return@withContext FriendRequestStatus.Incoming(incoming.documents.first().id)
+            }
+
+            // 3. Исходящая заявка (от меня к targetUserId)
+            val outgoing = AppwriteManager.databases.listDocuments(
+                DB_ID, MESSAGES_COL_ID,
+                listOf(
+                    Query.equal("recipientId", targetUserId),
+                    Query.equal("senderId", myId),
+                    Query.equal("type", "NEW_FRIEND"),
+                    Query.limit(1)
+                )
+            )
+            if (outgoing.documents.isNotEmpty()) {
+                return@withContext FriendRequestStatus.Outgoing(outgoing.documents.first().id)
+            }
+
+            FriendRequestStatus.None
+        } catch (e: Exception) {
+            Log.e("FRIENDS_REPO", "❌ Ошибка получения статуса заявки: ${e.message}", e)
+            FriendRequestStatus.None
         }
     }
 }

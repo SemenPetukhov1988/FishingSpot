@@ -11,14 +11,15 @@ import com.bumptech.glide.Glide
 import com.google.android.material.imageview.ShapeableImageView
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.map.point.data.FishingSpot
-import ru.semen.fishingspot.utils.loadUserAvatar // ✅ Гибридная функция
+import ru.semen.fishingspot.utils.loadUserAvatar
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class FeedAdapter(
     private val onMapClick: (String) -> Unit,
-    private val onCommentsClick: (String) -> Unit
+    private val onCommentsClick: (String) -> Unit,
+    private val onAuthorClick: (String) -> Unit // ✅ НОВЫЙ КОЛБЭК
 ) : RecyclerView.Adapter<FeedAdapter.FeedViewHolder>() {
 
     private var items: List<FishingSpot> = emptyList()
@@ -60,16 +61,21 @@ class FeedAdapter(
         // 1. ШАПКА + АВАТАРКА
         holder.tvAuthorName.text = spot.authorName.ifEmpty { "Рыбак" }
 
-        // ✅ ПРАВИЛЬНАЯ АРХИТЕКТУРА: Берем URL прямо из модели
-        // Если URL пустой, loadUserAvatar сам сходит в ProfileCache по ID
         holder.ivAuthorAvatar.loadUserAvatar(spot.authorAvatarUrl, spot.authorId)
+
+        // ✅ КЛИК ПО АВАТАРКЕ → ОТКРЫТЬ ПРОФИЛЬ АВТОРА
+        holder.ivAuthorAvatar.setOnClickListener {
+            if (spot.authorId.isNotBlank()) {
+                onAuthorClick(spot.authorId)
+            }
+        }
 
         holder.tvSpotName.text = spot.name.ifEmpty { "Без названия" }
 
         val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("ru"))
         holder.tvDate.text = "📅 ${dateFormat.format(Date(spot.createdAt))}"
 
-        // 2. МЕТА-ИНФОРМАЦИЯ (Снасти/наживка)
+        // 2. МЕТА-ИНФОРМАЦИЯ
         if (!spot.description.isNullOrEmpty()) {
             holder.tvMetaInfo.visibility = View.VISIBLE
             holder.tvMetaInfo.text = spot.description

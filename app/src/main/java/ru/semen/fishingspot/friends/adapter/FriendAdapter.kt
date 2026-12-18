@@ -9,11 +9,12 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.imageview.ShapeableImageView
 import ru.semen.fishingspot.R
 import ru.semen.fishingspot.friends.data.Friend
-import ru.semen.fishingspot.utils.loadUserAvatar // ✅ Импорт Extension
+import ru.semen.fishingspot.utils.loadUserAvatar
 
 class FriendAdapter(
     private val onFriendClick: (Friend) -> Unit,
-    private val onRemoveClick: (Friend) -> Unit
+    private val onRemoveClick: (Friend) -> Unit,
+    private val onAvatarClick: (String) -> Unit // ✅ НОВЫЙ КОЛБЭК (friendId)
 ) : RecyclerView.Adapter<FriendAdapter.FriendViewHolder>() {
 
     private var items: List<Friend> = emptyList()
@@ -38,11 +39,18 @@ class FriendAdapter(
     override fun onBindViewHolder(holder: FriendViewHolder, position: Int) {
         val friend = items[position]
 
-        // ✅ ПРАВИЛЬНАЯ АРХИТЕКТУРА: Берем URL из модели + ID для фоллбэка
         holder.ivFriendAvatar.loadUserAvatar(friend.avatarUrl, friend.id)
 
         holder.tvFriendName.text = friend.name.ifEmpty { "Рыбак" }
 
+        // ✅ КЛИК ПО АВАТАРКЕ → ОТКРЫТЬ ПРОФИЛЬ
+        holder.ivFriendAvatar.setOnClickListener {
+            if (friend.id.isNotBlank()) {
+                onAvatarClick(friend.id)
+            }
+        }
+
+        // Клик по карточке → переход на карту друга (как было)
         holder.itemView.setOnClickListener {
             onFriendClick(friend)
         }

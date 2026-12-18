@@ -17,7 +17,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- ✅ НИЖНЯЯ НАВИГАЦИЯ С НОВЫМ ШРИФТОМ -->
+    <!-- ✅ НИЖНЯЯ НАВИГАЦИЯ С НОВЫМ ШРИФТОМ И КРУПНЫМИ ИКОНКАМИ -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNavigation"
         android:layout_width="0dp"
@@ -27,6 +27,12 @@
         app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav_menu"
 
+
+    app:itemIconSize="28dp"
+
+
+    app:itemPaddingTop="10dp"
+    app:itemPaddingBottom="10dp"
 
     app:itemTextAppearanceActive="@style/BottomNavText"
     app:itemTextAppearanceInactive="@style/BottomNavText"

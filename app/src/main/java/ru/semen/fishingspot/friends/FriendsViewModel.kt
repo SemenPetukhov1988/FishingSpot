@@ -11,7 +11,6 @@ import ru.semen.fishingspot.friends.data.User
 
 class FriendsViewModel(application: Application) : AndroidViewModel(application) {
 
-    // ✅ Передаём контекст приложения в репозиторий
     private val repository = FriendsRepository(application.applicationContext)
 
     private val _friends = MutableLiveData<List<Friend>>()
@@ -20,11 +19,6 @@ class FriendsViewModel(application: Application) : AndroidViewModel(application)
     private val _message = MutableLiveData<String>()
     val message: LiveData<String> = _message
 
-    // ✅ Убрали init блок. Загрузка теперь происходит явно по запросу из Fragment
-
-    /**
-     * Загружает список друзей из Appwrite
-     */
     fun loadFriends() {
         viewModelScope.launch {
             val list = repository.getFriends()
@@ -32,17 +26,12 @@ class FriendsViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /**
-     * Отправляет запрос в друзья через коллекцию messages
-     */
     fun sendFriendRequest(friendId: String, friendName: String) {
         viewModelScope.launch {
             val result = repository.sendFriendRequest(friendId, friendName)
 
             result.onSuccess {
                 _message.value = "✅ Запрос в друзья отправлен!"
-                // Опционально: можно перезагрузить список, если нужно обновить статусы
-                // loadFriends()
             }
             result.onFailure { error ->
                 _message.value = "❌ Ошибка: ${error.message}"
@@ -50,23 +39,17 @@ class FriendsViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /**
-     * Поиск пользователей по никнейму через индекс Appwrite
-     */
     suspend fun searchUsers(query: String): List<User> {
         return repository.searchUsers(query)
     }
 
-    /**
-     * Принятие заявки в друзья (для фрагмента сообщений)
-     */
-    fun acceptFriendRequest(friendId: String, messageId: String) { // ✅ Убрали friendName из параметров
+    fun acceptFriendRequest(friendId: String, messageId: String) {
         viewModelScope.launch {
-            val result = repository.acceptFriendRequest(friendId, messageId) // ✅ Передаем только 2 аргумента
+            val result = repository.acceptFriendRequest(friendId, messageId)
 
             result.onSuccess {
                 _message.value = "✅ Теперь вы друзья!"
-                loadFriends() // Обновляем список друзей после принятия
+                loadFriends()
             }
             result.onFailure { error ->
                 _message.value = "❌ Ошибка: ${error.message}"
@@ -80,7 +63,6 @@ class FriendsViewModel(application: Application) : AndroidViewModel(application)
 
             result.onSuccess {
                 _message.value = "❌ $friendName удален из друзей"
-                // ✅ ОБЯЗАТЕЛЬНО перезагружаем список после удаления
                 loadFriends()
             }
             result.onFailure { error ->
@@ -89,5 +71,8 @@ class FriendsViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // ❌ Методы sendSpotRequest, sendSharedSpot удалены, так как логика точек убрана из этого экрана
+    // ✅ НОВЫЙ МЕТОД: статус заявки в друзья
+    suspend fun getFriendRequestStatus(targetUserId: String): FriendsRepository.FriendRequestStatus {
+        return repository.getFriendRequestStatus(targetUserId)
+    }
 }
