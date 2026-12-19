@@ -65,11 +65,11 @@
         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Вс" android:textSize="12sp" android:textColor="#818C99" />
     </LinearLayout>
 
-    <!-- ФИКСИРОВАННАЯ ВЫСОТА, ЧТОБЫ НЕ ПРЫГАЛА ШТОРКА -->
+    <!-- ✅ ВЫСОТА УВЕЛИЧЕНА (420dp вместо 340dp) — чтобы 6-й ряд (31 декабря) с бейджем помещался без обрезки -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvCalendarDays"
         android:layout_width="match_parent"
-        android:layout_height="340dp"
+        android:layout_height="420dp"
         android:nestedScrollingEnabled="false"
         app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
         app:spanCount="7" />

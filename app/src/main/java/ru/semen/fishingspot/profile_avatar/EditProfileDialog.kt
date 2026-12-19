@@ -39,6 +39,7 @@ class EditProfileDialog : DialogFragment() {
     private var targetUserId: String? = null
     private var isOwnProfile: Boolean = true
     private var targetUserName: String = "Рыбак"
+    private var resolvedUserId: String? = null // для загрузки друзей (свой или чужой)
 
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -94,6 +95,7 @@ class EditProfileDialog : DialogFragment() {
 
         val currentUserId = UserSessionManager.getCurrentUserId(requireContext())
         isOwnProfile = targetUserId == null || targetUserId == currentUserId
+        resolvedUserId = if (isOwnProfile) currentUserId else targetUserId
 
         binding.btnCloseDialog.setOnClickListener { dismiss() }
 
@@ -101,6 +103,53 @@ class EditProfileDialog : DialogFragment() {
             setupOwnProfile(currentUserId)
         } else {
             setupOtherProfile()
+        }
+
+        setupFriendsCard()
+        loadFriendsCount()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // ✅ При возврате из шторки друзей — обновляем счётчик
+        loadFriendsCount()
+    }
+
+    // ============================================================================================
+    // ✅ КАРТОЧКА "ДРУЗЬЯ": счётчик + клик → шторка
+    // ============================================================================================
+
+    private var friendsCount: Int = 0
+
+    private fun setupFriendsCard() {
+        binding.cardFriends.setOnClickListener {
+            if (friendsCount <= 0) return@setOnClickListener
+            val uid = resolvedUserId
+            if (uid.isNullOrBlank()) return@setOnClickListener
+
+            FriendsSheetDialog.newInstance(
+                userId = if (isOwnProfile) null else uid,
+                userName = if (isOwnProfile) null else targetUserName
+            ).show(childFragmentManager, "friends_sheet")
+        }
+    }
+
+    private fun loadFriendsCount() {
+        val uid = resolvedUserId ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val friends = friendsViewModel.getFriendsOfUser(uid)
+            val currentUserId = UserSessionManager.getCurrentUserId(requireContext())
+            val visibleFriends = if (isOwnProfile) friends else friends.filter { it.id != currentUserId }
+
+            if (_binding == null) return@launch
+
+            friendsCount = visibleFriends.size
+            binding.tvFriendsCount.text = friendsCount.toString()
+
+            val enabled = friendsCount > 0
+            binding.cardFriends.isClickable = enabled
+            binding.cardFriends.isEnabled = enabled
+            binding.cardFriends.alpha = if (enabled) 1f else 0.5f
         }
     }
 
@@ -201,7 +250,6 @@ class EditProfileDialog : DialogFragment() {
                     binding.btnSaveProfile.text = "Добавить в друзья"
                     binding.btnSaveProfile.setOnClickListener {
                         friendsViewModel.sendFriendRequest(userId, targetUserName)
-                        // ✅ ЕДИНСТВЕННЫЙ ТОСТ: подтверждение отправки заявки
                         Toast.makeText(requireContext(), "Заявка отправлена", Toast.LENGTH_SHORT).show()
                         dismiss()
                     }

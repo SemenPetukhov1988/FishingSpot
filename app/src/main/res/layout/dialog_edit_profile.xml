@@ -37,7 +37,7 @@
             android:clipToOutline="true"
             android:src="@drawable/add_a_photo_24dp_000000_fill0_wght400_grad0_opsz24__1_" />
 
-        <!-- ✅ Подсказка "Нажмите, чтобы изменить фото" (скрывается для чужого профиля) -->
+        <!-- Подсказка "Нажмите, чтобы изменить фото" -->
         <TextView
             android:id="@+id/tvPhotoHint"
             android:layout_width="wrap_content"
@@ -65,198 +65,198 @@
                 android:inputType="textPersonName"/>
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- БЛОК СТАТИСТИКИ (2×2) -->
+        <!-- ✅ БЛОК: ДРУЗЬЯ (кнопка) + СТАТИСТИКА (метрики) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:orientation="vertical">
 
-            <!-- Ряд 1: Публичные точки + Друзья -->
+            <!-- ✅ ДРУЗЬЯ — ЯВНО КЛИКАБЕЛЬНАЯ КНОПКА -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardFriends"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                app:cardBackgroundColor="#E3F2FD"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:rippleColor="#BBDEFB">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="16dp">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/friends"
+                        app:tint="#0077FF" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="12dp"
+                        android:text="Друзья"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="#0077FF" />
+
+                    <TextView
+                        android:id="@+id/tvFriendsCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="#0077FF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="›"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        android:textColor="#0077FF" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ✅ СТАТИСТИКА — ПРОСТЫЕ МЕТРИКИ (некликабельно, без фона-плиток) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal"
+                android:gravity="center_horizontal">
 
-                <!-- Публичные точки -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardPublicSpots"
+                <!-- Публичные точки (иконка СИНЯЯ) -->
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="96dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginEnd="8dp"
-                    app:cardBackgroundColor="#F5F7FA"
-                    app:cardCornerRadius="12dp"
-                    app:cardElevation="0dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:rippleColor="#E3F2FD">
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingVertical="4dp">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/c5b51a86ac8c599fd555cce7eddb8b90"
+                        app:tint="#0077FF" />
+
+                    <TextView
+                        android:id="@+id/tvPublicSpotsCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="0"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        android:textColor="#222222" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Публичные точки"
+                        android:textSize="11sp"
+                        android:textColor="#818C99"
                         android:gravity="center"
-                        android:padding="8dp">
+                        android:maxLines="2"
+                        android:ellipsize="end" />
+                </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/tvPublicSpotsCount"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="22sp"
-                            android:textStyle="bold"
-                            android:textColor="#0077FF" />
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="48dp"
+                    android:background="#E7E8EC"
+                    android:layout_gravity="center_vertical" />
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="Публичные точки"
-                            android:textSize="12sp"
-                            android:textColor="#818C99"
-                            android:gravity="center"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- Друзья -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardFriends"
+                <!-- Комментарии (иконка СИНЯЯ) -->
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="96dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    app:cardBackgroundColor="#F5F7FA"
-                    app:cardCornerRadius="12dp"
-                    app:cardElevation="0dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:rippleColor="#E3F2FD">
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingVertical="4dp">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/messages"
+                        app:tint="#0077FF" />
+
+                    <TextView
+                        android:id="@+id/tvCommentsCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="0"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        android:textColor="#222222" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Комментарии"
+                        android:textSize="11sp"
+                        android:textColor="#818C99"
                         android:gravity="center"
-                        android:padding="8dp">
+                        android:maxLines="2"
+                        android:ellipsize="end" />
+                </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/tvFriendsCount"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="22sp"
-                            android:textStyle="bold"
-                            android:textColor="#0077FF" />
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="48dp"
+                    android:background="#E7E8EC"
+                    android:layout_gravity="center_vertical" />
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="Друзья"
-                            android:textSize="12sp"
-                            android:textColor="#818C99"
-                            android:gravity="center"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
-
-            <!-- Ряд 2: Комментарии + Точки для друзей -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <!-- Комментарии -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardComments"
+                <!-- Точки для друзей (иконка СЕРАЯ) -->
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="96dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginEnd="8dp"
-                    app:cardBackgroundColor="#F5F7FA"
-                    app:cardCornerRadius="12dp"
-                    app:cardElevation="0dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:rippleColor="#E3F2FD">
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingVertical="4dp">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/map"
+                        app:tint="#0077FF"  />
+
+                    <TextView
+                        android:id="@+id/tvFriendsSpotsCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="0"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        android:textColor="#222222" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Точки для друзей"
+                        android:textSize="11sp"
+                        android:textColor="#818C99"
                         android:gravity="center"
-                        android:padding="8dp">
-
-                        <TextView
-                            android:id="@+id/tvCommentsCount"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="22sp"
-                            android:textStyle="bold"
-                            android:textColor="#0077FF" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="Комментарии"
-                            android:textSize="12sp"
-                            android:textColor="#818C99"
-                            android:gravity="center"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- Точки для друзей -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardFriendsSpots"
-                    android:layout_width="0dp"
-                    android:layout_height="96dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    app:cardBackgroundColor="#F5F7FA"
-                    app:cardCornerRadius="12dp"
-                    app:cardElevation="0dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:rippleColor="#E3F2FD">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:padding="8dp">
-
-                        <TextView
-                            android:id="@+id/tvFriendsSpotsCount"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="22sp"
-                            android:textStyle="bold"
-                            android:textColor="#0077FF" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="Точки для друзей"
-                            android:textSize="12sp"
-                            android:textColor="#818C99"
-                            android:gravity="center"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                        android:maxLines="2"
+                        android:ellipsize="end" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

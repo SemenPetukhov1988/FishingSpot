@@ -55,12 +55,9 @@ class MyMapFragment : Fragment() {
     private val spotViewModel: SpotViewModel by activityViewModels()
     private val TAG = "MAP_LIFECYCLE"
 
-    // Дневник (MY_SPOTS)
     private var diaryFilterDateMillis: Long? = null
-
-    // Фильтр публичных точек по месяцам (PUBLIC_SPOTS)
     private var selectedMonthYear: Int? = null
-    private var selectedMonth: Int? = null // 0-based
+    private var selectedMonth: Int? = null
 
     private var currentSpotsCache: List<FishingSpot> = emptyList()
 
@@ -171,9 +168,13 @@ class MyMapFragment : Fragment() {
 
         binding.btnPrevMonthFilter.setOnClickListener { stepMonthFilter(-1) }
         binding.btnNextMonthFilter.setOnClickListener { stepMonthFilter(+1) }
+
+        // ✅ Крестик: сброс фильтра месяца + скрытие панели и сообщения
         binding.btnClearMonthFilter.setOnClickListener {
             selectedMonthYear = null
             selectedMonth = null
+            binding.monthFilterPanel.visibility = View.GONE
+            binding.tvNoSpotsInMonth.visibility = View.GONE
             applyFiltersAndDrawMarkers()
         }
 
@@ -228,11 +229,13 @@ class MyMapFragment : Fragment() {
 
     private fun updateBottomButtonForMode(mode: SpotViewModel.MapMode?) {
         if (_binding == null) return
-        binding.btnDiary.visibility = View.VISIBLE
+        binding.diaryContainer.visibility = View.VISIBLE
         if (mode == SpotViewModel.MapMode.PUBLIC_SPOTS) {
             binding.btnDiary.setImageResource(R.drawable.calendar_month_24dp_000000_fill0_wght400_grad0_opsz24)
+            binding.tvDiaryLabel.text = "Фильтр"
         } else {
-            binding.btnDiary.setImageResource(android.R.drawable.ic_menu_my_calendar)
+            binding.btnDiary.setImageResource(R.drawable.ic_calendar_trip_24dp)
+            binding.tvDiaryLabel.text = "Дневник"
         }
     }
 
@@ -264,7 +267,6 @@ class MyMapFragment : Fragment() {
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            // ✅ Сбрасываем кэш — чтобы новая публичная точка сразу появилась в фильтре
             PublicMonthFilterManager.clearCache()
             PublicMonthFilterManager.loadPublicSpotsMetadata()
             if (_binding == null) return@launch
@@ -394,8 +396,6 @@ class MyMapFragment : Fragment() {
         binding.mapView.onResume()
         spotViewModel.refreshMap()
 
-        // ✅ При возврате на карту (с модерации, создания точки и т.д.) сбрасываем фильтры,
-        //    чтобы показывались все точки (дневник и публичные месяцы).
         diaryFilterDateMillis = null
         selectedMonthYear = null
         selectedMonth = null

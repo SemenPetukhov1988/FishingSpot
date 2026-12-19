@@ -138,20 +138,42 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- КНОПКА ДНЕВНИКА / ФИЛЬТРА -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/btnDiary"
+    <!-- КНОПКА ДНЕВНИКА / ФИЛЬТРА + ПОДПИСЬ -->
+    <LinearLayout
+        android:id="@+id/diaryContainer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
         android:layout_marginStart="16dp"
         android:layout_marginBottom="24dp"
-        android:src="@android:drawable/ic_menu_my_calendar"
-        app:backgroundTint="#EAEFF5"
-        app:tint="#0288D1"
-        app:fabCustomSize="56dp"
-        app:maxImageSize="28dp"
-        android:contentDescription="Открыть дневник рыболова" />
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/btnDiary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/ic_calendar_trip_24dp"
+            app:backgroundTint="#EAEFF5"
+            app:tint="#0288D1"
+            app:fabCustomSize="56dp"
+            app:maxImageSize="40dp"
+            android:contentDescription="Открыть дневник рыболова" />
+
+        <TextView
+            android:id="@+id/tvDiaryLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Дневник"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="#222222"
+            android:shadowColor="#CCFFFFFF"
+            android:shadowRadius="3"
+            android:shadowDx="0"
+            android:shadowDy="1" />
+    </LinearLayout>
 
     <!-- Кнопка добавления точки -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -166,7 +188,7 @@
         app:tint="@android:color/white"
         android:contentDescription="Добавить точку на карту" />
 
-    <!-- ✅ ПАНЕЛЬ ФИЛЬТРА ПО МЕСЯЦАМ (для PUBLIC_SPOTS) — в MaterialCardView, без своего drawable -->
+    <!-- ПАНЕЛЬ ФИЛЬТРА ПО МЕСЯЦАМ (для PUBLIC_SPOTS) -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/monthFilterPanel"
         android:layout_width="wrap_content"
@@ -213,24 +235,21 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Следующий месяц" />
 
-            <TextView
+            <!-- ✅ КРЕСТИК вместо "Все" -->
+            <ImageView
                 android:id="@+id/btnClearMonthFilter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="6dp"
-                android:text="Все"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:textColor="#0288D1"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
+                android:src="@android:drawable/ic_menu_close_clear_cancel"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true" />
+                android:padding="4dp"
+                android:contentDescription="Сбросить фильтр месяца"
+                app:tint="#818C99" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- СООБЩЕНИЕ "В этом месяце точек нет" (по центру карты) -->
+    <!-- СООБЩЕНИЕ "В этом месяце точек нет" -->
     <TextView
         android:id="@+id/tvNoSpotsInMonth"
         android:layout_width="wrap_content"

@@ -21,18 +21,26 @@ class FriendsRepository(private val context: Context) {
     private val currentUserId: String?
         get() = UserSessionManager.getCurrentUserId(context)
 
-    // ✅ НОВОЕ: статус заявки в друзья
     sealed class FriendRequestStatus {
-        object None : FriendRequestStatus()                                   // не друг, заявок нет
-        object Friend : FriendRequestStatus()                                 // уже друг
-        data class Incoming(val messageId: String) : FriendRequestStatus()    // он мне прислал заявку
-        data class Outgoing(val messageId: String) : FriendRequestStatus()    // я ему прислал заявку
+        object None : FriendRequestStatus()
+        object Friend : FriendRequestStatus()
+        data class Incoming(val messageId: String) : FriendRequestStatus()
+        data class Outgoing(val messageId: String) : FriendRequestStatus()
     }
 
     suspend fun getFriends(): List<Friend> = withContext(Dispatchers.IO) {
         val userId = currentUserId ?: return@withContext emptyList()
+        getFriendsInternal(userId)
+    }
 
-        try {
+    // ✅ НОВЫЙ МЕТОД: друзья конкретного пользователя (для чужого профиля)
+    suspend fun getFriendsOfUser(userId: String): List<Friend> = withContext(Dispatchers.IO) {
+        if (userId.isBlank()) return@withContext emptyList()
+        getFriendsInternal(userId)
+    }
+
+    private suspend fun getFriendsInternal(userId: String): List<Friend> {
+        return try {
             val doc = AppwriteManager.databases.getDocument(
                 databaseId = DB_ID,
                 collectionId = USERS_COL_ID,
@@ -43,9 +51,9 @@ class FriendsRepository(private val context: Context) {
                 ?.filterIsInstance<String>()
                 ?: emptyList()
 
-            if (friendIds.isEmpty()) return@withContext emptyList()
+            if (friendIds.isEmpty()) return emptyList()
 
-            Log.d("FRIENDS_REPO", "📥 Запрашиваем профили для ${friendIds.size} друзей...")
+            Log.d("FRIENDS_REPO", "📥 Запрашиваем профили для ${friendIds.size} друзей (userId=$userId)...")
 
             var friendsMap = mapOf<String, User>()
             ProfileRepository.getUsersByIds(friendIds).onSuccess { users ->
@@ -70,10 +78,9 @@ class FriendsRepository(private val context: Context) {
                     Log.w("FRIENDS_REPO", "Пользователь $id не найден в батч-ответе")
                 }
             }
-
             friendsList
         } catch (e: Exception) {
-            Log.e("FRIENDS_REPO", "Ошибка загрузки списка друзей", e)
+            Log.e("FRIENDS_REPO", "Ошибка загрузки списка друзей ($userId)", e)
             emptyList()
         }
     }
@@ -228,16 +235,13 @@ class FriendsRepository(private val context: Context) {
         }
     }
 
-    // ✅ НОВЫЙ МЕТОД: статус заявки в друзья
     suspend fun getFriendRequestStatus(targetUserId: String): FriendRequestStatus = withContext(Dispatchers.IO) {
         val myId = currentUserId ?: return@withContext FriendRequestStatus.None
         try {
-            // 1. Друг?
             val myDoc = AppwriteManager.databases.getDocument(DB_ID, USERS_COL_ID, myId)
             val myFriends = (myDoc.data["friends"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
             if (myFriends.contains(targetUserId)) return@withContext FriendRequestStatus.Friend
 
-            // 2. Входящая заявка (от targetUserId ко мне)
             val incoming = AppwriteManager.databases.listDocuments(
                 DB_ID, MESSAGES_COL_ID,
                 listOf(
@@ -251,7 +255,6 @@ class FriendsRepository(private val context: Context) {
                 return@withContext FriendRequestStatus.Incoming(incoming.documents.first().id)
             }
 
-            // 3. Исходящая заявка (от меня к targetUserId)
             val outgoing = AppwriteManager.databases.listDocuments(
                 DB_ID, MESSAGES_COL_ID,
                 listOf(
