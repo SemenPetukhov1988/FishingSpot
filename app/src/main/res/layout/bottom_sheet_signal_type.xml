@@ -38,13 +38,13 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
-
+            android:src="@drawable/_20cc2113790b39148d11ad4e406f375"
             app:tint="#0288D1"/>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🎣 Я сейчас на рыбалке"
+            android:text="Я сейчас на рыбалке, приезжай!"
             android:textSize="15sp"
             android:textColor="#222222"
             android:layout_marginStart="16dp"/>
@@ -71,13 +71,13 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
-
+            android:src="@drawable/a19ffde66e841bc056c05a05d0f5bd63"
             app:tint="#0288D1"/>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🚗 Собираюсь на рыбалку"
+            android:text="Собираюсь на рыбалку, что тут по клеву?  "
             android:textSize="15sp"
             android:textColor="#222222"
             android:layout_marginStart="16dp"/>
@@ -89,7 +89,7 @@
         android:layout_height="1dp"
         android:background="#E7E8EC"/>
 
-    <!-- ВАРИАНТ 3: ГДЕ ПОРЫБАЧИТЬ -->
+    <!-- ВАРИАНТ 3: ГДЕ ПОРЫБАЧИТЬ — иконка рыба в пузыре (уже есть) -->
     <LinearLayout
         android:id="@+id/btnRequestSpot"
         android:layout_width="match_parent"
@@ -104,13 +104,13 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
-
+            android:src="@drawable/_ef67f658e193449e07defb140414f9f"
             app:tint="#0288D1"/>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="❓ Где порыбачить"
+            android:text="Где порыбачить?"
             android:textSize="15sp"
             android:textColor="#222222"
             android:layout_marginStart="16dp"/>

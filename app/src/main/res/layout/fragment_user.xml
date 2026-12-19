@@ -8,33 +8,44 @@
     android:layout_height="match_parent"
     tools:context=".friends.FishermenFragment">
 
-    <!-- ✅ ИСПОЛЬЗУЕМ LINEARLAYOUT ДЛЯ ВЕРТИКАЛЬНОГО РАСПОЛОЖЕНИЯ -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:background="#F0F2F5">
+        android:background="#FFFFFF">
 
-        <!-- ПОЛЕ ПОИСКА ДРУЗЕЙ -->
+        <!-- Поле поиска друзей: серая пилюля на белом фоне -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilSearchFriends"
+            style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="16dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:hint="Поиск"
             app:startIconDrawable="@drawable/search_24dp_000000_fill0_wght400_grad0_opsz24"
+            app:startIconTint="#818C99"
             app:endIconMode="clear_text"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+            app:endIconTint="#818C99"
+            app:boxBackgroundColor="#EAEFF5"
+            app:boxStrokeWidth="0dp"
+            app:boxStrokeWidthFocused="0dp"
+            app:boxCornerRadiusTopStart="24dp"
+            app:boxCornerRadiusTopEnd="24dp"
+            app:boxCornerRadiusBottomStart="24dp"
+            app:boxCornerRadiusBottomEnd="24dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etSearchFriends"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Поиск по имени друга..."
                 android:inputType="text"
+                android:textSize="14sp"
+                android:textColor="#222222"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- СПИСОК ДРУЗЕЙ (занимает всё оставшееся место) -->
+        <!-- Список друзей (занимает всё оставшееся место) -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -75,7 +86,7 @@
 
         </FrameLayout>
 
-        <!-- Кнопка добавления (FAB) -->
+        <!-- Кнопка добавления (FAB) — как было -->
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabAddFriend"
             android:layout_width="wrap_content"

@@ -121,6 +121,7 @@
         android:paddingVertical="8dp"
         android:gravity="center_vertical">
 
+        <!-- Лайки скрыты -->
         <LinearLayout
             android:id="@+id/layoutFeedLike"
             android:layout_width="wrap_content"
@@ -130,7 +131,8 @@
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingHorizontal="12dp">
+            android:paddingHorizontal="12dp"
+            android:visibility="gone">
             <ImageView
                 android:layout_width="20dp"
                 android:layout_height="20dp"
@@ -145,6 +147,7 @@
                 android:textColor="#0288D1"
                 android:layout_marginStart="6dp"/>
         </LinearLayout>
+
 
         <LinearLayout
             android:id="@+id/btnFeedComments"

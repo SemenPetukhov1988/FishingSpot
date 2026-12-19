@@ -118,7 +118,8 @@ class RecommendSpotDateBottomSheet : BottomSheetDialogFragment() {
 
             val behavior = BottomSheetBehavior.from(sheet)
 
-            val initialHeight = (resources.displayMetrics.heightPixels * 2 / 3).toInt()
+            // Высота шторки: 85% экрана (было 2/3) — чтобы календарь и поле влезали целиком
+            val initialHeight = (resources.displayMetrics.heightPixels * 85 / 100).toInt()
             sheet.layoutParams.height = initialHeight
             sheet.requestLayout()
 

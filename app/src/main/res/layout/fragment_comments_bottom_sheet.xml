@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="?attr/colorSurface">
+    android:background="#FFFFFF">
 
     <!-- Ручка шторки -->
     <View
@@ -13,19 +13,41 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="12dp"
         android:layout_marginBottom="8dp"
-        android:background="@android:color/darker_gray" />
+        android:background="#DDE1E6" />
 
-    <!-- Заголовок и счетчик -->
-    <TextView
-        android:id="@+id/tvCommentsCount"
+    <!-- ШАПКА С ИКОНКОЙ И СЧЁТЧИКОМ -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="12dp"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:textColor="?attr/colorOnSurface"
-        android:text="💬 Комментарии"/>
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/_ef67f658e193449e07defb140414f9f"
+            android:contentDescription="Комментарии" />
+
+        <TextView
+            android:id="@+id/tvCommentsCount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="#222222"
+            android:text="Комментарии"/>
+    </LinearLayout>
+
+    <!-- Тонкий разделитель под шапкой -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E7E8EC"/>
 
     <!-- Список комментариев -->
     <androidx.recyclerview.widget.RecyclerView
@@ -81,14 +103,17 @@
             app:tint="#0288D1"/>
     </LinearLayout>
 
-    <!-- Поле ввода комментария -->
+    <!-- Строка ввода комментария -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:padding="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:gravity="center_vertical"
-        android:background="?attr/colorSurfaceVariant">
+        android:background="#F0F2F5">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etCommentInput"
@@ -96,6 +121,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:hint="Написать комментарий..."
+            android:textSize="14sp"
+            android:textColor="#222222"
             android:maxLines="3"
             android:inputType="textMultiLine|textCapSentences"
             android:background="@android:color/transparent"/>
@@ -105,9 +132,19 @@
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="➤"
-            android:textSize="20sp"
-            app:iconTint="?attr/colorPrimary"/>
+            android:contentDescription="Отправить"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            app:icon="@drawable/send_24dp_0000f5_fill0_wght400_grad0_opsz24"
+            app:iconTint="#0288D1"
+            app:iconSize="24dp"
+            app:iconGravity="textEnd"/>
+
+
 
     </LinearLayout>
 

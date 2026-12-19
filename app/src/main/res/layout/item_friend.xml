@@ -5,7 +5,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:layout_marginBottom="12dp"
     android:clickable="true"
     android:focusable="true"
     android:background="?attr/selectableItemBackground">
@@ -14,60 +13,46 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:padding="16dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp"
         android:gravity="center_vertical">
 
-        <!-- ✅ АВАТАРКА ДРУГА (ShapeableImageView для круглой формы) -->
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/ivFriendAvatar"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             app:shapeAppearanceOverlay="@style/CircleImageView"
             android:scaleType="centerCrop"
             android:src="@drawable/group_24dp_000000_fill0_wght400_grad0_opsz24"
+            android:background="#E1E3E6"
             tools:src="@tools:sample/avatars" />
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/tvFriendName"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="12dp">
+            android:layout_marginStart="12dp"
+            android:textSize="15sp"
+            android:textColor="#222222"
+            android:maxLines="1"
+            android:ellipsize="end"
+            tools:text="Анна Мухина" />
 
-            <TextView
-                android:id="@+id/tvFriendName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="#222222"
-                android:maxLines="1"
-                android:ellipsize="end"
-                tools:text="Анна Мухина" />
-
-            <!-- Отступ вместо синей надписи -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="8dp" />
-        </LinearLayout>
-
-        <!-- Кнопка удаления -->
+        <!-- Кебаб-меню как в ВК: удаление уходит внутрь -->
+        <!-- Кнопка удаления: синяя -->
+        <!-- Кнопка удаления: красная -->
         <ImageButton
             android:id="@+id/btnRemoveFriend"
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Удалить из друзей"
-            android:src="@drawable/no_accounts_24dp_000000_fill0_wght400_grad0_opsz24"
-            app:tint="#8E8E93"
+            android:src="@drawable/person_cancel_24dp_0000f5_fill0_wght400_grad0_opsz24"
+            app:tint="#E53935"
             android:padding="6dp"/>
 
-    </LinearLayout>
 
-    <!-- Разделитель -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#E7E8EC"/>
+    </LinearLayout>
 
 </LinearLayout>

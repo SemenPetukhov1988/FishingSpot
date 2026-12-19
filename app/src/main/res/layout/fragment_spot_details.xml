@@ -18,7 +18,7 @@
         android:id="@+id/tvOfflineBanner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="📥 Нет интернета. Показаны сохраненные данные"
+        android:text="Нет интернета. Показаны сохраненные данные"
         android:textSize="13sp"
         android:textColor="#D97706"
         android:textStyle="bold"
@@ -86,7 +86,7 @@
                         android:id="@+id/tvFishingDate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="📅 Дата рыбалки"
+                        android:text="Дата рыбалки"
                         android:textSize="13sp"
                         android:textColor="#818C99"
                         android:layout_marginTop="2dp" />
@@ -130,7 +130,7 @@
                     android:visibility="visible"/>
             </FrameLayout>
 
-            <!-- ✅ 3. ТЕКСТ ПОСТА -->
+            <!-- 3. ТЕКСТ ПОСТА -->
             <TextView
                 android:id="@+id/tvPostText"
                 android:layout_width="match_parent"
@@ -152,6 +152,13 @@
                 android:gravity="center_vertical"
                 android:background="#FFFFFF">
 
+                <!-- Распорка: выталкивает кнопку обсуждения вправо -->
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1"/>
+
+                <!-- Лайки скрыты -->
                 <LinearLayout
                     android:id="@+id/layoutLike"
                     android:layout_width="wrap_content"
@@ -161,7 +168,8 @@
                     android:background="?attr/selectableItemBackground"
                     android:clickable="true"
                     android:focusable="true"
-                    android:paddingHorizontal="12dp">
+                    android:paddingHorizontal="12dp"
+                    android:visibility="gone">
 
                     <ImageView
                         android:layout_width="20dp"
@@ -179,6 +187,7 @@
                         android:layout_marginStart="6dp"/>
                 </LinearLayout>
 
+                <!-- Обсуждение: синим, справа -->
                 <LinearLayout
                     android:id="@+id/layoutComments"
                     android:layout_width="wrap_content"
@@ -188,14 +197,13 @@
                     android:background="?attr/selectableItemBackground"
                     android:clickable="true"
                     android:focusable="true"
-                    android:paddingHorizontal="12dp"
-                    android:layout_marginStart="16dp">
+                    android:paddingHorizontal="12dp">
 
                     <ImageView
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@drawable/comment_24dp_000000_fill0_wght400_grad0_opsz24"
-                        app:tint="#818C99"/>
+                        app:tint="#0288D1"/>
 
                     <TextView
                         android:id="@+id/tvCommentsCount"
@@ -203,11 +211,9 @@
                         android:layout_height="wrap_content"
                         android:text="Обсуждение"
                         android:textSize="14sp"
-                        android:textColor="#818C99"
+                        android:textColor="#0288D1"
                         android:layout_marginStart="6dp"/>
                 </LinearLayout>
-
-                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
             </LinearLayout>
 
             <!-- Тонкий разделитель -->
@@ -226,19 +232,18 @@
                 android:background="#FFFFFF"
                 android:layout_marginBottom="16dp">
 
-                <!-- Вес улова -->
+                <!-- Вес улова: скругление через drawable -->
                 <TextView
                     android:id="@+id/tvCatchWeight"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⚖️ Улов не указан"
+                    android:text="Улов не указан"
                     android:textSize="14sp"
                     android:textColor="#0288D1"
                     android:textStyle="bold"
-                    android:background="#E3F2FD"
+                    android:background="@drawable/bg_chip_light"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
-                    app:cornerRadius="8dp"
                     android:layout_marginBottom="12dp"/>
 
                 <!-- Техническое описание -->
@@ -263,15 +268,19 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnNavigate"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="📍 Добраться до места"
-                    android:textSize="15sp"
+                    android:layout_height="48dp"
+                    android:text="Добраться до места"
+                    android:textSize="14sp"
                     android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     app:icon="@drawable/alt_route_24dp_000000_fill0_wght400_grad0_opsz24"
                     app:iconGravity="textStart"
                     app:iconTint="#FFFFFF"
+                    app:iconSize="20dp"
                     app:backgroundTint="#0288D1"
-                    app:cornerRadius="12dp"
+                    app:cornerRadius="8dp"
                     android:layout_marginBottom="12dp" />
 
                 <LinearLayout
@@ -285,32 +294,35 @@
                         android:id="@+id/btnToggleFriendsVisibility"
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
-                        android:text="👥 Показать точку друзьям"
-                        android:textSize="13sp"
+                        android:text="Показать точку друзьям"
+                        android:textSize="14sp"
+                        android:textAllCaps="false"
                         android:maxLines="2"
-                        android:minHeight="56dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         app:strokeColor="#0288D1"
                         android:textColor="#0288D1"
-                        app:cornerRadius="12dp"
+                        app:cornerRadius="8dp"
                         android:layout_marginEnd="8dp"
                         android:visibility="gone"/>
 
-                    <!-- ✅ КНОПКА ПУБЛИЧНОСТИ СКРЫТА (visibility="gone") -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTogglePublicMap"
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
-                        android:text="🌍 Показать на публичной карте"
-                        android:textSize="13sp"
+                        android:text="Показать на публичной карте"
+                        android:textSize="14sp"
+                        android:textAllCaps="false"
                         android:maxLines="2"
-                        android:minHeight="56dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         app:strokeColor="#0288D1"
                         android:textColor="#0288D1"
-                        app:cornerRadius="12dp"
+                        app:cornerRadius="8dp"
                         android:layout_marginStart="8dp"
                         android:visibility="gone"/>
                 </LinearLayout>
@@ -319,12 +331,15 @@
                     android:id="@+id/btnSaveToLocal"
                     style="@style/Widget.MaterialComponents.Button.TextButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:text="💾 Сохранить к себе"
+                    android:layout_height="40dp"
+                    android:text="Сохранить к себе"
                     android:textSize="14sp"
                     android:textAllCaps="false"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     app:icon="@drawable/save_24dp_000000_fill0_wght400_grad0_opsz24"
                     app:iconGravity="textStart"
+                    app:iconSize="20dp"
                     app:iconTint="#0288D1"
                     android:textColor="#0288D1"
                     android:layout_gravity="center_horizontal"
@@ -335,12 +350,15 @@
                     android:id="@+id/btnDeleteSpot"
                     style="@style/Widget.MaterialComponents.Button.TextButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:text="️ Удалить точку"
+                    android:layout_height="40dp"
+                    android:text="Удалить точку"
                     android:textSize="14sp"
                     android:textAllCaps="false"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     app:icon="@drawable/no_accounts_24dp_000000_fill0_wght400_grad0_opsz24"
                     app:iconGravity="textStart"
+                    app:iconSize="20dp"
                     app:iconTint="#E53935"
                     android:textColor="#E53935"
                     android:layout_gravity="center_horizontal"

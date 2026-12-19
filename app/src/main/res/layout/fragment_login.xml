@@ -2,25 +2,38 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-
     android:layout_height="match_parent"
-    android:background="@color/white"
+    android:background="@drawable/et_preview_url__2_"
     android:padding="24dp">
+
+    <!-- Приветствие — крупный заголовок экрана -->
+    <TextView
+        android:id="@+id/tvWelcome"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Добро пожаловать!"
+        android:textSize="28sp"
+        android:textStyle="bold"
+        android:textColor="#0288D1"
+        app:layout_constraintBottom_toTopOf="@id/ivAppIcon"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_chainStyle="packed" />
 
     <!-- Круглая аватарка приложения -->
     <ImageView
         android:id="@+id/ivAppIcon"
         android:layout_width="171dp"
         android:layout_height="169dp"
+        android:layout_marginTop="16dp"
         android:contentDescription="Логотип приложения"
-        android:src="@drawable/logo"
+        android:src="@drawable/et_preview_url__1_"
         app:layout_constraintBottom_toTopOf="@id/tvAppTitle"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_chainStyle="packed" />
+        app:layout_constraintTop_toBottomOf="@id/tvWelcome" />
 
     <!-- Название приложения -->
     <TextView
@@ -31,7 +44,7 @@
         android:text="Клёвое место"
         android:textSize="32sp"
         android:textStyle="bold"
-        android:textColor="#10B981"
+        android:textColor="#0288D1"
         app:layout_constraintBottom_toTopOf="@id/tvSubtitle"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -44,8 +57,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="Как к вам обращаться?"
-        android:textSize="16sp"
-        android:textColor="#6B7280"
+        android:textSize="14sp"
+        android:textColor="#818C99"
         app:layout_constraintBottom_toTopOf="@id/tilNickname"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -59,10 +72,12 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="32dp"
         android:hint="Никнейм"
-        app:boxCornerRadiusBottomEnd="12dp"
-        app:boxCornerRadiusBottomStart="12dp"
-        app:boxCornerRadiusTopEnd="12dp"
-        app:boxCornerRadiusTopStart="12dp"
+        app:boxStrokeColor="#0288D1"
+        app:hintTextColor="#818C99"
+        app:boxCornerRadiusBottomEnd="8dp"
+        app:boxCornerRadiusBottomStart="8dp"
+        app:boxCornerRadiusTopEnd="8dp"
+        app:boxCornerRadiusTopStart="8dp"
         app:layout_constraintBottom_toTopOf="@id/btnEnter"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -73,20 +88,27 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:inputType="textPersonName|textCapWords"
+            android:textSize="14sp"
+            android:textColor="#222222"
             android:maxLines="1"
             android:maxLength="20" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <!-- Кнопка входа -->
+    <!-- Кнопка входа — основная, заливка -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnEnter"
+        style="@style/Widget.MaterialComponents.Button"
         android:layout_width="0dp"
-        android:layout_height="56dp"
+        android:layout_height="40dp"
         android:layout_marginTop="24dp"
         android:text="Войти"
-        android:textSize="16sp"
         android:textAllCaps="false"
-        app:cornerRadius="12dp"
+        android:textSize="14sp"
+        android:textColor="#FFFFFF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        app:cornerRadius="8dp"
+        app:backgroundTint="#0288D1"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

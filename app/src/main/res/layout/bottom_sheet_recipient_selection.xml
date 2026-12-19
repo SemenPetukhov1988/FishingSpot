@@ -1,48 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:background="#FFFFFF"
+    android:paddingTop="12dp"
+    android:paddingBottom="4dp">
 
-    <TextView
+    <!-- 1. ШАПКА С ИКОНКОЙ -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Кому отправить?"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:layout_marginBottom="16dp" />
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:gravity="center_vertical">
 
-    <!-- Опция "Всем друзьям" -->
+        <!-- [ИКОНКА: шапка диалога, 44dp — рыба или рыбак с удочкой,
+             цвет #0288D1, толстые скруглённые линии (как у календаря).
+             Имя файла: ic_share_catch_24dp. Вставить в android:src ниже] -->
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/friends"
+            android:contentDescription="Выбор получателей" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:text="Кому отправить?"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="#222222"/>
+    </LinearLayout>
+
+    <!-- 2. ОПЦИЯ "ВСЕМ ДРУЗЬЯМ" — стиль как у btnConfirmDate на экране календаря -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnAllFriends"
-        style="@style/Widget.MaterialComponents.Button.TextButton.Dialog"
+        style="@style/Widget.MaterialComponents.Button"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:text="👥 Всем друзьям"
-        android:gravity="start|center_vertical"
-        android:layout_marginBottom="12dp" />
+        android:layout_height="40dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:text="Всем друзьям"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:textColor="#FFFFFF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#E0E0E0"
-        android:layout_marginVertical="8dp" />
+        app:iconSize="22dp"
+        app:iconTint="#FFFFFF"
+        app:iconGravity="textStart"
+        app:iconPadding="12dp"
+        app:cornerRadius="8dp"
+        app:backgroundTint="#0288D1" />
 
+    <!-- 3. ПОДЗАГОЛОВОК -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="4dp"
         android:text="Конкретный друг:"
         android:textSize="14sp"
-        android:textColor="#757575"
-        android:layout_marginBottom="8dp" />
+        android:textColor="#818C99"/>
 
-    <!-- ✅ СПИСОК ДРУЗЕЙ -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvFriends"
+    <!-- 4. СПИСОК ДРУЗЕЙ (максимум 300dp по высоте) -->
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxHeight="300dp"
-        android:nestedScrollingEnabled="false" />
+        android:paddingBottom="8dp">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvFriends"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            app:layout_constrainedHeight="true"
+            app:layout_constraintHeight_max="300dp"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:nestedScrollingEnabled="false"/>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
 </LinearLayout>

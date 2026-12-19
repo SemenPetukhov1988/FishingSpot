@@ -128,7 +128,8 @@ class ReplyToPlanDialog : BottomSheetDialogFragment() {
 
             val behavior = BottomSheetBehavior.from(sheet)
 
-            val initialHeight = (resources.displayMetrics.heightPixels * 2 / 3).toInt()
+            // Высота шторки: 85% экрана (было 2/3) — чтобы карта и поле ответа влезали целиком
+            val initialHeight = (resources.displayMetrics.heightPixels * 85 / 100).toInt()
             sheet.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
             sheet.minimumHeight = initialHeight
             sheet.requestLayout()
@@ -147,6 +148,7 @@ class ReplyToPlanDialog : BottomSheetDialogFragment() {
         }
         return dialog
     }
+
 
     override fun onResume() { super.onResume(); mapView?.onResume() }
     override fun onPause() { mapView?.onPause(); super.onPause() }

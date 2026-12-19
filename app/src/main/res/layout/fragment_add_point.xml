@@ -12,7 +12,7 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- ✅ 1. ШАПКА С КНОПКОЙ НАЗАД -->
+        <!-- 1. ШАПКА С КНОПКОЙ НАЗАД -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -20,7 +20,6 @@
             android:gravity="center_vertical"
             android:layout_marginBottom="16dp">
 
-            <!-- Кнопка назад (возвращена для binding.btnBack) -->
             <ImageButton
                 android:id="@+id/btnBack"
                 android:layout_width="48dp"
@@ -30,24 +29,22 @@
                 android:contentDescription="Назад"
                 app:tint="#222222" />
 
-            <!-- Заголовок по центру -->
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Новая точка"
-                android:textSize="20sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
                 android:textColor="#222222"
                 android:gravity="center" />
 
-            <!-- Пустой spacer справа для симметрии -->
             <View
                 android:layout_width="48dp"
                 android:layout_height="48dp" />
         </LinearLayout>
 
-        <!-- ✅ 2. БЛОК ФОТО (Без карточки, как в ленте) -->
+        <!-- 2. БЛОК ФОТО -->
         <FrameLayout
             android:id="@+id/cardPhoto"
             android:layout_width="match_parent"
@@ -59,7 +56,6 @@
             android:focusable="true"
             android:foreground="?attr/selectableItemBackground">
 
-            <!-- Плейсхолдер -->
             <LinearLayout
                 android:id="@+id/layoutPhotoPlaceholder"
                 android:layout_width="match_parent"
@@ -73,7 +69,7 @@
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:src="@drawable/add_a_photo_24dp_000000_fill0_wght400_grad0_opsz24__1_"
-                    app:tint="#B0BEC5"
+                    app:tint="#818C99"
                     android:layout_marginBottom="8dp" />
 
                 <TextView
@@ -85,7 +81,6 @@
                     android:textColor="#818C99" />
             </LinearLayout>
 
-            <!-- Превью фото -->
             <ImageView
                 android:id="@+id/ivPhotoPreview"
                 android:layout_width="match_parent"
@@ -95,7 +90,6 @@
                 android:visibility="gone"
                 android:maxHeight="400dp" />
 
-            <!-- Кнопка удаления -->
             <ImageButton
                 android:id="@+id/btnRemovePhoto"
                 android:layout_width="36dp"
@@ -105,11 +99,11 @@
                 android:layout_gravity="top|end"
                 android:layout_margin="12dp"
                 android:visibility="gone"
-                app:tint="#EF4444"
+                app:tint="#F44336"
                 android:background="?attr/selectableItemBackgroundBorderless" />
         </FrameLayout>
 
-        <!-- ✅ 3. ВИДИМОСТЬ ТОЧКИ -->
+        <!-- 3. ВИДИМОСТЬ ТОЧКИ -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -132,8 +126,9 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:text="🔒 Личная"
+                android:text="Личная"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
 
@@ -143,8 +138,9 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:text="👥 Друзья"
+                android:text="Друзья"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
 
@@ -154,19 +150,21 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:text="🌍 Публичная"
+                android:text="Публичная"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
-        <!-- ✅ 4. ПОЛЯ ВВОДА -->
+        <!-- 4. НАЗВАНИЕ МЕСТА -->
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Название места"
             app:boxStrokeColor="#0288D1"
-            app:hintTextColor="#0288D1"
+            app:hintTextColor="#818C99"
             app:boxCornerRadiusTopStart="8dp"
             app:boxCornerRadiusTopEnd="8dp"
             app:boxCornerRadiusBottomStart="8dp"
@@ -178,18 +176,48 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textCapSentences"
+                android:textSize="14sp"
+                android:textColor="#222222"
                 android:maxLength="50" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- 5. ОПИСАНИЕ МЕСТА — сразу после названия -->
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Описание места"
+            app:boxStrokeColor="#0288D1"
+            app:hintTextColor="#818C99"
+            app:boxCornerRadiusTopStart="8dp"
+            app:boxCornerRadiusTopEnd="8dp"
+            app:boxCornerRadiusBottomStart="8dp"
+            app:boxCornerRadiusBottomEnd="8dp"
+            android:layout_marginBottom="20dp">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etDescription"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textMultiLine"
+                android:textSize="14sp"
+                android:textColor="#222222"
+                android:minLines="3"
+                android:gravity="top" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- 6. ДАТА РЫБАЛКИ -->
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:id="@+id/layoutFishingDate"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Дата рыбалки"
             app:endIconMode="custom"
             app:endIconDrawable="@drawable/calendar_month_24dp_000000_fill0_wght400_grad0_opsz24"
+            app:endIconTint="#0288D1"
             app:boxStrokeColor="#0288D1"
-            app:hintTextColor="#0288D1"
+            app:hintTextColor="#818C99"
             app:boxCornerRadiusTopStart="8dp"
             app:boxCornerRadiusTopEnd="8dp"
             app:boxCornerRadiusBottomStart="8dp"
@@ -201,17 +229,19 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="none"
-                android:focusable="false" />
+                android:focusable="false"
+                android:textSize="14sp"
+                android:textColor="#222222" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- ✅ 5. ЧИПСЫ И ВЫБОР -->
-        <!-- Способ ловли -->
+        <!-- 7. СПОСОБ ЛОВЛИ (скрыт, чтобы код с binding не падал) -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Способ ловли"
             android:textSize="14sp"
             android:textColor="#818C99"
+            android:visibility="gone"
             android:layout_marginBottom="8dp" />
 
         <com.google.android.material.button.MaterialButtonToggleGroup
@@ -220,6 +250,7 @@
             android:layout_height="wrap_content"
             app:singleSelection="true"
             app:selectionRequired="true"
+            android:visibility="gone"
             android:layout_marginBottom="20dp">
 
             <com.google.android.material.button.MaterialButton
@@ -228,8 +259,9 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:text="🏕️ С берега"
+                android:text="С берега"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
 
@@ -239,13 +271,14 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:text="🚤 С лодки"
+                android:text="С лодки"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
-        <!-- Снасти -->
+        <!-- 8. СНАСТИ -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -318,7 +351,7 @@
                 app:chipStrokeColor="#0288D1" />
         </com.google.android.material.chip.ChipGroup>
 
-        <!-- Наживка -->
+        <!-- 9. НАЖИВКА -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -391,7 +424,7 @@
                 app:chipStrokeColor="#0288D1" />
         </com.google.android.material.chip.ChipGroup>
 
-        <!-- Вид рыбы -->
+        <!-- 10. ПРЕИМУЩЕСТВЕННО В УЛОВЕ -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -475,14 +508,14 @@
                 app:chipStrokeColor="#0288D1" />
         </com.google.android.material.chip.ChipGroup>
 
-        <!-- Поле для другой рыбы -->
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:id="@+id/layoutOtherFish"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Введите вид рыбы"
             app:boxStrokeColor="#0288D1"
-            app:hintTextColor="#0288D1"
+            app:hintTextColor="#818C99"
             app:boxCornerRadiusTopStart="8dp"
             app:boxCornerRadiusTopEnd="8dp"
             app:boxCornerRadiusBottomStart="8dp"
@@ -494,10 +527,12 @@
                 android:id="@+id/etOtherFish"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="text" />
+                android:inputType="text"
+                android:textSize="14sp"
+                android:textColor="#222222" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Вес улова -->
+        <!-- 11. ВЕС УЛОВА -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -522,6 +557,7 @@
                 android:layout_weight="1"
                 android:text="До 1 кг"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
 
@@ -533,6 +569,7 @@
                 android:layout_weight="1"
                 android:text="1–5 кг"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
 
@@ -542,57 +579,36 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:text="> 5 кг"
+                android:text="Больше 5 кг"
                 android:textSize="13sp"
+                android:textAllCaps="false"
                 android:textColor="#0288D1"
                 app:strokeColor="#0288D1" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
-        <!-- ✅ 6. ОПИСАНИЕ -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Описание места"
-            app:boxStrokeColor="#0288D1"
-            app:hintTextColor="#0288D1"
-            app:boxCornerRadiusTopStart="8dp"
-            app:boxCornerRadiusTopEnd="8dp"
-            app:boxCornerRadiusBottomStart="8dp"
-            app:boxCornerRadiusBottomEnd="8dp"
-            android:layout_marginBottom="16dp">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etDescription"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textMultiLine"
-                android:minLines="3"
-                android:gravity="top" />
-        </com.google.android.material.textfield.TextInputLayout>
-
+        <!-- 12. КООРДИНАТЫ -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="📍 Координаты сохранены автоматически"
+            android:text="Координаты сохранены автоматически"
             android:textSize="12sp"
             android:textColor="#818C99"
             android:layout_marginBottom="24dp" />
 
-        <!-- ✅ 7. КНОПКА СОХРАНИТЬ -->
+        <!-- 13. КНОПКА СОХРАНИТЬ -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSave"
+            style="@style/Widget.MaterialComponents.Button"
             android:layout_width="match_parent"
-            android:layout_height="36dp"
+            android:layout_height="40dp"
             android:text="Сохранить точку"
+            android:textAllCaps="false"
             android:textSize="14sp"
-            android:textColor="#0288D1"
-            app:cornerRadius="18dp"
-            app:strokeColor="#0288D1"
-            app:strokeWidth="1dp"
-            app:backgroundTint="@android:color/transparent"
-            app:icon="@drawable/mymapblack"
-            app:iconTint="#0288D1"
-            app:iconGravity="textStart"
+            android:textColor="#FFFFFF"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:cornerRadius="8dp"
+            app:backgroundTint="#0288D1"
             android:layout_marginBottom="16dp" />
 
         <!-- Тонкий разделитель внизу -->

@@ -4,45 +4,113 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:background="#FFFFFF"
+    android:paddingTop="12dp"
+    android:paddingBottom="4dp">
 
-    <!-- ✅ 1. КНОПКА (САМАЯ ВЕРХНЯЯ) -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnSendRequest"
+    <!-- 1. ШАПКА С ИКОНКОЙ -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Отправить запрос"
-        android:layout_marginBottom="16dp" />
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:gravity="center_vertical">
 
-    <!-- ✅ 2. ПОЛЕ ВВОДА -->
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/_ef67f658e193449e07defb140414f9f"
+            android:contentDescription="Запрос на место рыбалки" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:text="Укажи дату планируемой рыбалки"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="#222222"/>
+    </LinearLayout>
+
+    <!-- 2. ПОЛЕ ВВОДА -->
     <com.google.android.material.textfield.TextInputLayout
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Что именно ищешь?">
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:hint="Что именно ищешь?"
+        app:boxCornerRadiusTopStart="8dp"
+        app:boxCornerRadiusTopEnd="8dp"
+        app:boxCornerRadiusBottomStart="8dp"
+        app:boxCornerRadiusBottomEnd="8dp"
+        app:boxStrokeColor="#0288D1"
+        app:hintTextColor="#818C99">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etSpotRequestComment"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:inputType="textMultiLine"
             android:minLines="3"
             android:maxLines="6"
-            android:inputType="textMultiLine" />
+            android:textSize="14sp"
+            android:textColor="#222222" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <!-- ✅ 3. КАЛЕНДАРЬ -->
-    <CalendarView
-        android:id="@+id/calendarView"
+    <!-- 3. КНОПКА ОТПРАВКИ — над календарём, чтобы не заслонялась клавиатурой -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSendRequest"
+        style="@style/Widget.MaterialComponents.Button"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:text="Отправить запрос"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:textColor="#FFFFFF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        app:cornerRadius="8dp"
+        app:backgroundTint="#0288D1" />
+
+    <!-- 4. КАЛЕНДАРЬ В БЕЛОЙ КАРТОЧКЕ — как на экране выбора даты -->
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp" />
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        app:cardBackgroundColor="#FFFFFF"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="2dp"
+        app:strokeWidth="0dp">
 
-    <!-- ✅ 4. ВЫБРАННАЯ ДАТА -->
+        <CalendarView
+            android:id="@+id/calendarView"
+            android:layout_width="match_parent"
+            android:layout_height="320dp"
+            android:background="#FFFFFF"
+            android:theme="@style/WhiteCalendarTheme"
+            android:dateTextAppearance="@style/CalendarDateText"
+            android:weekDayTextAppearance="@style/CalendarWeekdayText"
+            android:showWeekNumber="false"/>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- 5. ВЫБРАННАЯ ДАТА (второстепенный текст) -->
     <TextView
         android:id="@+id/tvSelectedDateDisplay"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        android:layout_marginTop="8dp" />
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="12dp"
+        android:gravity="center"
+        android:textSize="14sp"
+        android:textColor="#818C99"
+        android:lineSpacingExtra="1dp"/>
 
 </LinearLayout>

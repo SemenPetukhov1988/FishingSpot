@@ -13,34 +13,60 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="12dp"
         android:layout_marginBottom="8dp"
-        android:background="@android:color/darker_gray" />
+        android:background="#D0D9E0" />
 
-    <!-- Заголовок -->
-    <TextView
-        android:id="@+id/tvMapDialogTitle"
+    <!-- Шапка: иконка + заголовок слева, крестик справа -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Расположение точки"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:textColor="#222222"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:paddingHorizontal="16dp"
-        android:paddingBottom="12dp"/>
+        android:paddingBottom="12dp">
 
-    <!-- ✅ ЧИСТЫЙ КОНТЕЙНЕР ДЛЯ КАРТЫ (БЕЗ СТАТИЧНОГО МАРКЕРА) -->
+        <ImageView
+            android:id="@+id/ivMapDialogTitle"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="Карта"
+            android:src="@drawable/_20cc2113790b39148d11ad4e406f375"
+            app:tint="#0288D1" />
+
+        <TextView
+            android:id="@+id/tvMapDialogTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="Расположение точки"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="#222222" />
+
+        <!-- Крестик закрытия: id сохранён под старый код -->
+        <ImageView
+            android:id="@+id/btnCancelMapPreview"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="Закрыть"
+            android:src="@drawable/close_24dp_000000_fill0_wght400_grad0_opsz24"
+            app:tint="#818C99" />
+    </LinearLayout>
+
+    <!-- Контейнер карты со скруглением: 460dp, чтобы шторка стала больше -->
     <FrameLayout
         android:id="@+id/mapContainer"
         android:layout_width="match_parent"
-        android:layout_height="350dp"
+        android:layout_height="460dp"
         android:layout_marginHorizontal="16dp"
-        android:background="#EAEFF5">
+        android:background="@drawable/bg_map_container">
 
         <!-- Временная заглушка, пока не подключена карта -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="🗺️ Загрузка карты..."
+            android:text="Загрузка карты..."
             android:textSize="14sp"
             android:textColor="#818C99"
             android:gravity="center"/>
@@ -48,30 +74,19 @@
         <!-- Сюда программно добавится MapView/Fragment и маркер -->
     </FrameLayout>
 
-    <!-- Кнопки действий внизу шторки -->
-    <LinearLayout
+    <!-- Основная кнопка — во всю ширину -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnConfirmSaveFromMap"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="16dp"
-        android:gravity="end">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCancelMapPreview"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Закрыть"
-            android:textColor="#818C99"/>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnConfirmSaveFromMap"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="✅ Сохранить к себе"
-            android:layout_marginStart="8dp"
-            app:backgroundTint="#0288D1"
-            app:cornerRadius="12dp"/>
-    </LinearLayout>
+        android:layout_height="40dp"
+        android:layout_margin="16dp"
+        android:text="Сохранить к себе"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:textColor="#FFFFFF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        app:backgroundTint="#0288D1"
+        app:cornerRadius="8dp" />
 
 </LinearLayout>
