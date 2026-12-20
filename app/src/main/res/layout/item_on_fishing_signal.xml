@@ -15,7 +15,7 @@
         android:orientation="horizontal"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:gravity="center_vertical">
+        android:gravity="top">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/ivSenderAvatar"
@@ -48,7 +48,6 @@
                     android:textColor="#222222"
                     android:lineSpacingExtra="1dp"/>
 
-                <!-- ✅ СИНЯЯ ТОЧКА -->
                 <View
                     android:id="@+id/viewUnreadIndicator"
                     android:layout_width="10dp"
@@ -56,8 +55,18 @@
                     android:layout_marginStart="8dp"
                     android:background="@drawable/circle_background_blue"
                     android:visibility="gone" />
-
             </LinearLayout>
+
+            <!-- ✅ ТЕКСТ СООБЩЕНИЯ (синий, меньше, с отступом) -->
+            <TextView
+                android:id="@+id/tvMessageText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginStart="12dp"
+                android:textSize="14sp"
+                android:textColor="#0077FF"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvTime"
@@ -70,7 +79,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- КНОПКИ -->
+    <!-- КНОПКИ: 3 в ряд -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -86,16 +95,37 @@
             android:layout_width="0dp"
             android:layout_height="44dp"
             android:layout_weight="1"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="4dp"
             android:text="На карте"
             android:textAllCaps="false"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold"
             android:textColor="#222222"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            app:cornerRadius="8dp"
+            app:strokeColor="#DCE1E6"
+            app:strokeWidth="1dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDeclineFishing"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="4dp"
+            android:text="Не смогу"
+            android:textAllCaps="false"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#222222"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:visibility="gone"
             app:cornerRadius="8dp"
             app:strokeColor="#DCE1E6"
             app:strokeWidth="1dp" />
@@ -106,16 +136,16 @@
             android:layout_width="0dp"
             android:layout_height="44dp"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:text="Удачи!"
+            android:layout_marginStart="4dp"
+            android:text="Приеду"
             android:textAllCaps="false"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold"
             android:textColor="#FFFFFF"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
             app:cornerRadius="8dp"
             app:backgroundTint="#0077FF" />
 
@@ -127,5 +157,4 @@
         android:background="#E7E8EC"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"/>
-
 </LinearLayout>

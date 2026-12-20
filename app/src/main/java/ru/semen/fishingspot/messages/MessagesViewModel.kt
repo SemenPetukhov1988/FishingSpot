@@ -107,7 +107,6 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // ✅ НОВЫЙ МЕТОД: помечает черновик прочитанным (локально + в DraftSpotStorage)
     fun markDraftAsRead(draftId: String) {
         val current = _uiState.value
         if (current is MessagesUiState.Success) {
@@ -123,7 +122,6 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             updateUnreadCounts(updatedItems)
         }
 
-        // Сохраняем в DraftSpotStorage, чтобы при следующей загрузке черновик перечитался прочитанным
         DraftSpotStorage.markAsRead(getApplication(), draftId)
     }
 
@@ -238,7 +236,14 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 recSpotLon
             )
                 .onSuccess { loadFeed(); _messages.emit("Ответ отправлен! 🎣") }
-                .onFailure { error -> _messages.emit("Ошибка отправки: ${error.message}") }
+                .onFailure { error ->
+                    // ✅ Если сервер сказал «уже отвечали» — понятный тост
+                    if (error.message == MessagesRepository.ERROR_ALREADY_REPLIED) {
+                        _messages.emit("Вы уже ответили на это приглашение")
+                    } else {
+                        _messages.emit("Ошибка отправки: ${error.message}")
+                    }
+                }
         }
     }
 

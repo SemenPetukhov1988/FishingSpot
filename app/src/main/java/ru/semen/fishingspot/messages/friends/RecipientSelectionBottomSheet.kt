@@ -15,6 +15,7 @@ import ru.semen.fishingspot.R
 import ru.semen.fishingspot.databinding.BottomSheetRecipientSelectionBinding
 import ru.semen.fishingspot.messages.MessagesViewModel
 import ru.semen.fishingspot.messages.data.enums.AnchorType
+import ru.semen.fishingspot.messages.notifikation.AnchorCommentBottomSheet
 import ru.semen.fishingspot.messages.notifikation.DateSelectionBottomSheet
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotDateBottomSheet
 import ru.semen.fishingspot.utils.AppwriteManager
@@ -31,7 +32,7 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
         fun newInstance(anchorType: AnchorType): RecipientSelectionBottomSheet {
             return RecipientSelectionBottomSheet().apply {
                 arguments = Bundle().apply {
-                    putString("anchor_type", anchorType.value)  // ✅ нижний регистр
+                    putString("anchor_type", anchorType.value)
                 }
             }
         }
@@ -52,7 +53,6 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
 
         messagesViewModel = ViewModelProvider(requireActivity())[MessagesViewModel::class.java]
 
-        // ✅ читаем с тем же ключом
         val anchorTypeValue = arguments?.getString("anchor_type") ?: AnchorType.ON_FISHING.value
         val anchorType = AnchorType.fromString(anchorTypeValue)
 
@@ -77,7 +77,7 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
             AnchorType.GOING_FISHING -> {
                 DateSelectionBottomSheet.newInstance().apply {
                     arguments = Bundle().apply {
-                        putString("anchor_type", AnchorType.GOING_FISHING.value)  // ✅
+                        putString("anchor_type", AnchorType.GOING_FISHING.value)
                         putString("receiver_id", receiverId)
                     }
                 }.show(parentFragmentManager, "date_selection")
@@ -91,18 +91,11 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
             }
 
             else -> {
-                // ON_FISHING → сразу на карту
-                val bundle = Bundle().apply {
-                    putString("anchor_type", anchorType.value)  // ✅
-                    putString("receiver_id", receiverId)
-                }
-                Log.d("RECIPIENT_SHEET", "🚀 navigate to SendFishingSignalFragment: $bundle")
-
-                try {
-                    findNavController().navigate(R.id.sendFishingSignalFragment, bundle)
-                } catch (e: Exception) {
-                    Log.e("RECIPIENT_SHEET", "Ошибка навигации: ${e.message}", e)
-                }
+                // ✅ ON_FISHING → шторка с сообщением → потом карта
+                AnchorCommentBottomSheet.newInstance(
+                    anchorType = anchorType,
+                    receiverId = receiverId
+                ).show(parentFragmentManager, "anchor_comment")
             }
         }
     }

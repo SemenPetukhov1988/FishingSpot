@@ -1,10 +1,13 @@
 package ru.semen.fishingspot.messages.adapter
 
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -44,7 +47,8 @@ class MessagesAdapter(
     private val onOpenSpotDetails: ((spotId: String, highlightCommentId: String?) -> Unit)? = null,
     private val onPublishDraft: ((draftId: String) -> Unit)? = null,
     private val onShowDraftOnMap: ((draftId: String) -> Unit)? = null,
-    private val onReplyAuthorClick: ((senderId: String) -> Unit)? = null
+    private val onReplyAuthorClick: ((senderId: String) -> Unit)? = null,
+    private val onJoinFishingClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -56,6 +60,9 @@ class MessagesAdapter(
         const val VIEW_TYPE_GOING_FISHING_ANCHOR = 5
         const val VIEW_TYPE_COMMENT_NOTIFICATION = 6
     }
+
+    // ✅ Локальная защита от повторного ответа на приглашение ON_FISHING (JOIN/WISH)
+    private val answeredFishingAnchors: MutableSet<String> = mutableSetOf()
 
     fun getItemAt(position: Int): FeedItem? =
         if (position in 0 until itemCount) getItem(position) else null
@@ -248,13 +255,37 @@ class MessagesAdapter(
     inner class AnchorGroupViewHolder(private val binding: ItemAnchorSignalBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: AnchorGroupItem) {
             val anchor = item.anchor
-            binding.tvAnchorText.text = anchor.contentText.ifEmpty { "Без описания" }
+
+            if (anchor.type == AnchorType.ON_FISHING) {
+                binding.tvAnchorType.visibility = View.VISIBLE
+                binding.tvAnchorType.text = "Приглашение на рыбалку"
+
+                // основной текст скрываем — он переезжает в tvAnchorMessage
+                binding.tvAnchorText.visibility = View.GONE
+
+                val extra = anchor.contentText?.trim().orEmpty()
+                if (extra.isNotEmpty()) {
+                    binding.tvAnchorMessage.visibility = View.VISIBLE
+                    binding.tvAnchorMessage.text = "💬 «$extra»"
+                } else {
+                    binding.tvAnchorMessage.visibility = View.GONE
+                }
+
+                binding.ivAnchorIcon.setImageResource(R.drawable._20cc2113790b39148d11ad4e406f375)
+                binding.ivAnchorIcon.clearColorFilter()
+            } else {
+                // GOING_FISHING / REQUEST_SPOT — как было
+                binding.tvAnchorType.visibility = View.GONE
+                binding.tvAnchorMessage.visibility = View.GONE
+                binding.tvAnchorText.visibility = View.VISIBLE
+                binding.tvAnchorText.text = anchor.contentText.ifEmpty { "Без описания" }
+            }
+
             binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
 
             when (anchor.type) {
                 AnchorType.ON_FISHING -> {
-                    binding.ivAnchorIcon.setImageResource(android.R.drawable.ic_menu_compass)
-                    binding.ivAnchorIcon.setColorFilter(Color.parseColor("#2688EB"))
+                    // иконка уже поставлена выше
                 }
                 AnchorType.REQUEST_SPOT -> {
                     binding.ivAnchorIcon.setImageResource(android.R.drawable.ic_menu_myplaces)
@@ -272,8 +303,6 @@ class MessagesAdapter(
                 binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
             }
 
-            // ✅ Клик по карточке якоря убран (это мой якорь — переход на мой профиль не нужен).
-            // Клик по аватарке ответа работает через createReplyView → onReplyAuthorClick.
             binding.root.setOnClickListener(null)
             binding.root.isClickable = false
         }
@@ -301,7 +330,6 @@ class MessagesAdapter(
                 onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
             }
 
-            // ✅ Клик по карточке якоря убран.
             binding.root.setOnClickListener(null)
             binding.root.isClickable = false
         }
@@ -315,6 +343,7 @@ class MessagesAdapter(
             binding.tvTime.text = getTimeAgo(msg.createdAt)
             binding.btnShowOnMap.visibility = View.GONE
             binding.btnWishGoodFishing.visibility = View.GONE
+            binding.btnDeclineFishing.visibility = View.GONE
 
             binding.ivSenderAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
@@ -325,17 +354,40 @@ class MessagesAdapter(
 
             when (anchor.type) {
                 AnchorType.ON_FISHING -> {
-                    binding.tvSenderName.text = "${msg.senderName} сейчас на рыбалке! 🎣"
+                    val inviteText = "${msg.senderName} сейчас на рыбалке, приглашает приехать"
+                    val extra = anchor.contentText?.trim().orEmpty()
+                    binding.tvSenderName.text = inviteText
+
+                    if (extra.isNotEmpty()) {
+                        binding.tvMessageText.visibility = View.VISIBLE
+                        binding.tvMessageText.text = "💬 «$extra»"
+                    } else {
+                        binding.tvMessageText.visibility = View.GONE
+                    }
+
                     binding.btnShowOnMap.visibility = View.VISIBLE
+                    binding.btnShowOnMap.text = "На карте"
                     binding.btnShowOnMap.setOnClickListener {
                         if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
                         onShowMapClick?.invoke(item)
                     }
+
+                    binding.btnDeclineFishing.visibility = View.VISIBLE
+                    binding.btnDeclineFishing.text = "Не смогу"
+                    binding.btnDeclineFishing.setOnClickListener {
+                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                        handleFishingReply(binding, msg.anchorId, anchor.userId) {
+                            onWishGoodFishingClick?.invoke(msg.anchorId, anchor.userId)
+                        }
+                    }
+
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
-                    binding.btnWishGoodFishing.text = "Хорошей рыбалки!"
+                    binding.btnWishGoodFishing.text = "Приеду"
                     binding.btnWishGoodFishing.setOnClickListener {
                         if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                        onWishGoodFishingClick?.invoke(msg.anchorId, anchor.userId)
+                        handleFishingReply(binding, msg.anchorId, anchor.userId) {
+                            onJoinFishingClick?.invoke(msg.anchorId, anchor.userId)
+                        }
                     }
                 }
                 AnchorType.GOING_FISHING -> {
@@ -367,6 +419,24 @@ class MessagesAdapter(
                 }
                 onSenderClick?.invoke(item)
             }
+        }
+
+        /**
+         * ✅ Локальная защита от повторного ответа на приглашение ON_FISHING.
+         * Если anchorId уже в answeredFishingAnchors — показываем тост и не вызываем колбэк.
+         */
+        private fun handleFishingReply(
+            binding: ItemOnFishingSignalBinding,
+            anchorId: String,
+            anchorOwnerId: String,
+            action: () -> Unit
+        ) {
+            if (answeredFishingAnchors.contains(anchorId)) {
+                Toast.makeText(binding.root.context, "Вы уже ответили на это приглашение", Toast.LENGTH_SHORT).show()
+                return
+            }
+            answeredFishingAnchors.add(anchorId)
+            action()
         }
     }
 
@@ -486,7 +556,8 @@ class MessagesAdapter(
                         }
                     }
                     tvText.text = when (reply.type) {
-                        ReplyType.WISH -> "${reply.senderName} пожелал хорошей рыбалки! 🎣"
+                        ReplyType.JOIN -> "${reply.senderName} приедет! 💪"
+                        ReplyType.WISH -> "${reply.senderName} не сможет приехать 😔"
                         ReplyType.ADVICE -> "${reply.senderName}: \"${reply.replyText}\""
                         else -> "${reply.senderName}: ${reply.replyText}"
                     }

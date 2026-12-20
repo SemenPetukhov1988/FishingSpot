@@ -19,9 +19,10 @@ enum class AnchorType(val value: String) {
  * Типы ответов на якоря в коллекции anchor_replies_v2
  */
 enum class ReplyType(val value: String) {
-    WISH("WISH"),           // Пожелание ("Ни хвоста!")
-    ADVICE("ADVICE"),       // Совет текстом ("Клюет плохо")
-    SPOT_REC("SPOT_REC");   // Рекомендация точки (с координатами)
+    WISH("WISH"),           // Пожелание / отказ («Не смогу приехать»)
+    ADVICE("ADVICE"),       // Совет текстом
+    SPOT_REC("SPOT_REC"),   // Рекомендация точки (с координатами)
+    JOIN("JOIN");           // ✅ НОВЫЙ: друг принял приглашение («Я приеду»)
 
     companion object {
         fun fromString(value: String): ReplyType {

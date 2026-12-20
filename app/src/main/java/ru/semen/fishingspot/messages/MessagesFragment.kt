@@ -38,6 +38,7 @@ import ru.semen.fishingspot.messages.data.AnchorReplyNotificationItem
 import ru.semen.fishingspot.messages.data.GoingFishingAnchorItem
 import ru.semen.fishingspot.messages.data.SimpleMessageItem
 import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
+import ru.semen.fishingspot.messages.data.enums.ReplyType
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotMapDialog
 import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
 import ru.semen.fishingspot.messages.notifikation.SpotRecommendationMapDialog
@@ -139,7 +140,7 @@ class MessagesFragment : Fragment() {
             tabIncomingBadge = view.findViewById(R.id.tvTabBadge)
         }
         tabOutgoing.customView?.let { view ->
-            view.findViewById<TextView>(R.id.tvTabTitle).text = "Исходящие"
+            view.findViewById<TextView>(R.id.tvTabTitle).text = "Ответы"
             tabOutgoingBadge = view.findViewById(R.id.tvTabBadge)
         }
 
@@ -260,10 +261,13 @@ class MessagesFragment : Fragment() {
             onShowDraftOnMap = { draftId ->
                 showDraftOnMap(draftId)
             },
-            // ✅ НОВЫЙ КОЛБЭК: клик по аватарке ответа на якорь → профиль автора ответа
             onReplyAuthorClick = { senderId ->
                 EditProfileDialog.newInstance(senderId)
                     .show(childFragmentManager, "profile")
+            },
+            // ✅ НОВЫЙ КОЛБЭК: «Приеду» (JOIN)
+            onJoinFishingClick = { anchorId, anchorOwnerId ->
+                messagesViewModel.sendReply(anchorId, anchorOwnerId, ReplyType.JOIN, "Я приеду!")
             }
         )
 

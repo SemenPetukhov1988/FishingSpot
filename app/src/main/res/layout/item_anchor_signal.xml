@@ -24,23 +24,52 @@
 
             <ImageView
                 android:id="@+id/ivAnchorIcon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:src="@android:drawable/ic_menu_compass"
-                app:tint="#2688EB"
+                app:tint="#E53935"
                 android:layout_marginEnd="12dp" />
-
-            <TextView
-                android:id="@+id/tvAnchorText"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="#000000"
-                android:lineSpacingExtra="3dp" />
+                android:orientation="vertical">
 
-            <!-- ✅ СИНЯЯ ТОЧКА (НЕПРОЧИТАННОЕ) -->
+                <!-- ПОДПИСЬ ТИПА ЯКОРЯ (для ON_FISHING) -->
+                <TextView
+                    android:id="@+id/tvAnchorType"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#000000"
+                    android:visibility="gone" />
+
+                <!-- ОСНОВНОЙ ТЕКСТ (GOING_FISHING / REQUEST_SPOT) -->
+                <TextView
+                    android:id="@+id/tvAnchorText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#000000"
+                    android:lineSpacingExtra="3dp" />
+
+                <!-- ✅ ТЕКСТ СООБЩЕНИЯ (ON_FISHING) — весь с отступом, меньше шрифт -->
+                <TextView
+                    android:id="@+id/tvAnchorMessage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginStart="12dp"
+                    android:textSize="14sp"
+                    android:textColor="#0077FF"
+                    android:lineSpacingExtra="2dp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+            <!-- СИНЯЯ ТОЧКА (НЕПРОЧИТАННОЕ) -->
             <View
                 android:id="@+id/viewUnreadIndicator"
                 android:layout_width="10dp"

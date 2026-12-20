@@ -27,6 +27,10 @@ class MessagesRepository(private val context: Context) {
     private val MESSAGES_COL_ID = "6b0c502f0032b82ce158"
     private val USERS_COL_ID = "6ad5022b003770d2864c"
 
+    companion object {
+        const val ERROR_ALREADY_REPLIED = "ALREADY_REPLIED"
+    }
+
     private fun Anchor.from(doc: Document<Map<String, Any>>): Anchor {
         val d = doc.data
         return Anchor(
@@ -175,7 +179,7 @@ class MessagesRepository(private val context: Context) {
                             recipientId = userId,
                             type = MessageTypeV2.DRAFT_SPOT,
                             anchorId = "",
-                            isRead = draft.isRead, // ✅ Используем поле из DraftSpot
+                            isRead = draft.isRead,
                             createdAt = draft.createdAt,
                             contentText = draft.name,
                             relatedSpotId = draft.id,
@@ -404,6 +408,26 @@ class MessagesRepository(private val context: Context) {
 
             if (anchorOwnerId.isEmpty()) {
                 Log.e("REPLY_DEBUG", "❌ ВНИМАНИЕ: anchorOwnerId ПУСТОЙ! Значит, он не дошел из UI.")
+            }
+
+            // ✅ СЕРВЕРНАЯ ЗАЩИТА ОТ ПОВТОРНОГО ОТВЕТА — ТОЛЬКО ДЛЯ JOIN/WISH
+            if (replyType == ReplyType.JOIN || replyType == ReplyType.WISH) {
+                val existing = AppwriteManager.databases.listDocuments(
+                    DB_ID, REPLIES_COL_ID,
+                    listOf(
+                        Query.equal("anchorId", anchorId),
+                        Query.equal("senderId", userId),
+                        Query.limit(10)
+                    )
+                )
+                val alreadyAnswered = existing.documents.any { doc ->
+                    val t = doc.data["type"] as? String ?: ""
+                    t == ReplyType.JOIN.value || t == ReplyType.WISH.value
+                }
+                if (alreadyAnswered) {
+                    Log.d(TAG, "⛔ [sendReply] Пользователь $userId уже ответил на якорь $anchorId")
+                    return@withContext Result.failure(IllegalStateException(ERROR_ALREADY_REPLIED))
+                }
             }
 
             AppwriteManager.databases.createDocument(
