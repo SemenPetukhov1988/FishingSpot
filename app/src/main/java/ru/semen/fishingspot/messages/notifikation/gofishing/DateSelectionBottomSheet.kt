@@ -21,12 +21,14 @@ class DateSelectionBottomSheet : BottomSheetDialogFragment() {
     private val calendar = Calendar.getInstance()
     private val dateFormat = SimpleDateFormat("d MMMM yyyy", Locale.getDefault())
 
+    // ✅ Защита от двойного navigate
+    private var isNavigating = false
+
     companion object {
         const val ARG_DATE_MILLIS = "date_millis"
         const val ARG_ANCHOR_TYPE = "anchor_type"
         const val ARG_RECEIVER_ID = "receiver_id"
 
-        // ✅ НОВАЯ СИГНАТУРА: принимает AnchorType и receiverId
         fun newInstance(
             anchorType: AnchorType = AnchorType.GOING_FISHING,
             receiverId: String = "",
@@ -50,7 +52,6 @@ class DateSelectionBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Загружаем начальную дату
         val initialMillis = arguments?.getLong(ARG_DATE_MILLIS)?.takeIf { it > 0 }
             ?: System.currentTimeMillis()
 
@@ -58,23 +59,41 @@ class DateSelectionBottomSheet : BottomSheetDialogFragment() {
         binding.calendarView.date = initialMillis
         updateDateDisplay()
 
-        // Обработка выбора даты
         binding.calendarView.setOnDateChangeListener { _, year, month, dayOfMonth ->
             calendar.set(year, month, dayOfMonth)
             updateDateDisplay()
         }
 
-        // Подтверждение выбора даты
         binding.btnConfirmDate.setOnClickListener {
-            val dateMillis = calendar.timeInMillis
-            val anchorTypeValue = arguments?.getString(ARG_ANCHOR_TYPE) ?: return@setOnClickListener
-            val receiverId = arguments?.getString(ARG_RECEIVER_ID) ?: return@setOnClickListener
+            // ✅ Защита от двойного нажатия
+            if (isNavigating) return@setOnClickListener
 
-            // ✅ НАВИГАЦИЯ НА ЭКРАН КАРТЫ С НОВЫМИ ПАРАМЕТРАМИ
+            // ✅ Текст обязателен
+            val comment = binding.etGoingFishingComment.text?.toString()?.trim().orEmpty()
+            if (comment.isEmpty()) {
+                binding.etGoingFishingComment.error = "Напиши, что именно хочешь узнать!"
+                binding.etGoingFishingComment.requestFocus()
+                return@setOnClickListener
+            }
+
+            isNavigating = true
+
+            val dateMillis = calendar.timeInMillis
+            val anchorTypeValue = arguments?.getString(ARG_ANCHOR_TYPE) ?: run {
+                isNavigating = false
+                return@setOnClickListener
+            }
+            val receiverId = arguments?.getString(ARG_RECEIVER_ID) ?: run {
+                isNavigating = false
+                return@setOnClickListener
+            }
+
             val bundle = Bundle().apply {
                 putString(ARG_ANCHOR_TYPE, anchorTypeValue)
                 putString(ARG_RECEIVER_ID, receiverId)
                 putLong("planned_date_millis", dateMillis)
+                // ✅ Передаём текст автора в SendFishingSignalFragment (он уже читает comment_text)
+                putString("comment_text", comment)
             }
 
             findNavController().navigate(R.id.sendFishingSignalFragment, bundle)

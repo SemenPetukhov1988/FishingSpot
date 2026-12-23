@@ -5,6 +5,8 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
@@ -260,7 +262,6 @@ class MessagesAdapter(
                 binding.tvAnchorType.visibility = View.VISIBLE
                 binding.tvAnchorType.text = "Приглашение на рыбалку"
 
-                // основной текст скрываем — он переезжает в tvAnchorMessage
                 binding.tvAnchorText.visibility = View.GONE
 
                 val extra = anchor.contentText?.trim().orEmpty()
@@ -274,7 +275,6 @@ class MessagesAdapter(
                 binding.ivAnchorIcon.setImageResource(R.drawable._20cc2113790b39148d11ad4e406f375)
                 binding.ivAnchorIcon.clearColorFilter()
             } else {
-                // GOING_FISHING / REQUEST_SPOT — как было
                 binding.tvAnchorType.visibility = View.GONE
                 binding.tvAnchorMessage.visibility = View.GONE
                 binding.tvAnchorText.visibility = View.VISIBLE
@@ -312,10 +312,25 @@ class MessagesAdapter(
     inner class GoingFishingAnchorViewHolder(private val binding: ItemGoingFishingAnchorBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: GoingFishingAnchorItem) {
             val anchor = item.anchor
-            binding.tvAnchorTitle.text = anchor.contentText.ifEmpty { "Без описания" }
 
-            binding.ivAnchorIcon.setImageResource(android.R.drawable.ic_menu_today)
-            binding.ivAnchorIcon.setColorFilter(Color.parseColor("#2688EB"))
+            binding.tvAnchorType.visibility = View.VISIBLE
+            binding.tvAnchorType.text = "Запрос информации о месте"
+
+            binding.tvAnchorText.visibility = View.GONE
+
+            // ✅ Текст автора внизу: эмодзи + кавычки (как у ON_FISHING)
+            val extra = anchor.contentText?.trim().orEmpty()
+            if (extra.isNotEmpty()) {
+                binding.tvAnchorMessage.visibility = View.VISIBLE
+                binding.tvAnchorMessage.text = "💬 «$extra»"
+            } else {
+                binding.tvAnchorMessage.visibility = View.GONE
+            }
+
+            binding.ivAnchorIcon.setImageResource(R.drawable.a19ffde66e841bc056c05a05d0f5bd63)
+            binding.ivAnchorIcon.clearColorFilter()
+
+            binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
 
             binding.containerReplies.removeAllViews()
             binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
@@ -323,10 +338,7 @@ class MessagesAdapter(
                 binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
             }
 
-            binding.tvRepliesCount.text = "${item.replies.size} ответ(ов)"
-            binding.tvRepliesCount.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
-
-            binding.btnShowDetails.setOnClickListener {
+            binding.ivInfo.setOnClickListener {
                 onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
             }
 
@@ -391,7 +403,19 @@ class MessagesAdapter(
                     }
                 }
                 AnchorType.GOING_FISHING -> {
-                    binding.tvSenderName.text = "${msg.senderName} спрашивает: стоит ли туда ехать на рыбалку? 🎣"
+                    val dateStr = SimpleDateFormat("d MMMM yyyy", Locale.getDefault())
+                        .format(Date(anchor.plannedDate)) + " года"
+                    binding.tvSenderName.text = "${msg.senderName} собирается на рыбалку $dateStr — нужна актуальная информация о месте"
+
+                    // ✅ Текст автора (эмодзи + кавычки), как у ON_FISHING
+                    val extra = anchor.contentText?.trim().orEmpty()
+                    if (extra.isNotEmpty()) {
+                        binding.tvMessageText.visibility = View.VISIBLE
+                        binding.tvMessageText.text = "💬 «$extra»"
+                    } else {
+                        binding.tvMessageText.visibility = View.GONE
+                    }
+
                     binding.btnShowOnMap.visibility = View.GONE
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
                     binding.btnWishGoodFishing.text = "Посмотреть на карте и ответить"

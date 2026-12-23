@@ -34,7 +34,61 @@
             android:textColor="#222222"/>
     </LinearLayout>
 
-    <!-- 2. КАЛЕНДАРЬ В БЕЛОМ МИНИМАЛИСТИЧНОМ СТИЛЕ -->
+    <!-- 2. ПОЛЕ ВВОДА: ЧТО ИМЕННО НУЖНО УЗНАТЬ -->
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:hint="Что именно хочешь узнать?"
+        app:boxCornerRadiusTopStart="8dp"
+        app:boxCornerRadiusTopEnd="8dp"
+        app:boxCornerRadiusBottomStart="8dp"
+        app:boxCornerRadiusBottomEnd="8dp"
+        app:boxStrokeColor="#0288D1"
+        app:hintTextColor="#818C99">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etGoingFishingComment"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textMultiLine"
+            android:minLines="3"
+            android:maxLines="6"
+            android:textSize="14sp"
+            android:textColor="#222222" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- ПОДСКАЗКА -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="6dp"
+        android:text="Пиши как можно подробней, что хочешь узнать "
+        android:textSize="12sp"
+        android:textColor="#818C99"
+        android:lineSpacingExtra="1dp"/>
+
+    <!-- 3. КНОПКА ОТПРАВКИ — над календарём -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnConfirmDate"
+        style="@style/Widget.MaterialComponents.Button"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:text="Отправить запрос"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:textColor="#FFFFFF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        app:cornerRadius="8dp"
+        app:backgroundTint="#0288D1" />
+
+    <!-- 4. КАЛЕНДАРЬ В БЕЛОЙ КАРТОЧКЕ -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -57,34 +111,17 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- 3. ВЫБРАННАЯ ДАТА (ВТОРОСТЕПЕННЫЙ ТЕКСТ) -->
+    <!-- 5. ВЫБРАННАЯ ДАТА -->
     <TextView
         android:id="@+id/tvSelectedDateDisplay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="10dp"
-        android:layout_marginBottom="14dp"
+        android:layout_marginBottom="12dp"
         android:gravity="center"
         android:textSize="14sp"
         android:textColor="#818C99"
         android:lineSpacingExtra="1dp"/>
-
-    <!-- 4. КНОПКА ПОДТВЕРЖДЕНИЯ -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnConfirmDate"
-        style="@style/Widget.MaterialComponents.Button"
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="12dp"
-        android:text="Подтвердить дату"
-        android:textAllCaps="false"
-        android:textSize="14sp"
-        android:textColor="#FFFFFF"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        app:cornerRadius="8dp"
-        app:backgroundTint="#0288D1" />
 
 </LinearLayout>

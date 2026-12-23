@@ -17,9 +17,6 @@
         android:paddingEnd="16dp"
         android:gravity="center_vertical">
 
-        <!-- [ИКОНКА: шапка диалога, 44dp — рыба или рыбак с удочкой,
-             цвет #0288D1, толстые скруглённые линии (как у календаря).
-             Имя файла: ic_share_catch_24dp. Вставить в android:src ниже] -->
         <ImageView
             android:layout_width="44dp"
             android:layout_height="44dp"
@@ -37,7 +34,7 @@
             android:textColor="#222222"/>
     </LinearLayout>
 
-    <!-- 2. ОПЦИЯ "ВСЕМ ДРУЗЬЯМ" — стиль как у btnConfirmDate на экране календаря -->
+    <!-- 2. ОПЦИЯ "ВСЕМ ДРУЗЬЯМ" -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnAllFriends"
         style="@style/Widget.MaterialComponents.Button"
@@ -52,11 +49,25 @@
         android:textColor="#FFFFFF"
         android:insetTop="0dp"
         android:insetBottom="0dp"
+        app:cornerRadius="8dp"
+        app:backgroundTint="#0288D1" />
 
-        app:iconSize="22dp"
-        app:iconTint="#FFFFFF"
-        app:iconGravity="textStart"
-        app:iconPadding="12dp"
+    <!-- 2.1. ОПЦИЯ "ВСЕМУ СООБЩЕСТВУ" (только для GOING_FISHING) -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCommunity"
+        style="@style/Widget.MaterialComponents.Button"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="Всему сообществу"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:textColor="#FFFFFF"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:visibility="gone"
         app:cornerRadius="8dp"
         app:backgroundTint="#0288D1" />
 
@@ -72,7 +83,7 @@
         android:textSize="14sp"
         android:textColor="#818C99"/>
 
-    <!-- 4. СПИСОК ДРУЗЕЙ (максимум 300dp по высоте) -->
+    <!-- 4. СПИСОК ДРУЗЕЙ -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -16,6 +16,7 @@ import ru.semen.fishingspot.offline.util.DraftSpotStorage
 import ru.semen.fishingspot.profile_avatar.repository.ProfileRepository
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ProfileCache
+import java.util.Calendar
 
 class MessagesRepository(private val context: Context) {
 
@@ -26,9 +27,14 @@ class MessagesRepository(private val context: Context) {
     private val REPLIES_COL_ID = "6b0c4f08003411920d3b"
     private val MESSAGES_COL_ID = "6b0c502f0032b82ce158"
     private val USERS_COL_ID = "6ad5022b003770d2864c"
+    private val SPOTS_COL_ID = "6ad524e3001c9a28c3e5"
 
     companion object {
         const val ERROR_ALREADY_REPLIED = "ALREADY_REPLIED"
+        const val ERROR_LIMIT_EXCEEDED = "LIMIT_EXCEEDED"
+        const val RECEIVER_MODE_FRIEND = "friend"
+        const val RECEIVER_MODE_ALL_FRIENDS = "all_friends"
+        const val RECEIVER_MODE_COMMUNITY = "community"
     }
 
     private fun Anchor.from(doc: Document<Map<String, Any>>): Anchor {
@@ -44,7 +50,8 @@ class MessagesRepository(private val context: Context) {
             zoom = (d["zoom"] as? Number)?.toDouble() ?: 15.0,
             plannedDate = (d["plannedDate"] as? Number)?.toLong() ?: 0L,
             createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L,
-            isActive = d["isActive"] as? Boolean ?: true
+            isActive = d["isActive"] as? Boolean ?: true,
+            receiverMode = d["receiverMode"] as? String ?: ""   // ✅
         )
     }
 
@@ -328,6 +335,39 @@ class MessagesRepository(private val context: Context) {
         try {
             val senderAvatarUrl = ProfileCache.getAvatar(userId)
 
+            // ✅ Определяем режим получателя
+            val receiverMode = when (receiverId) {
+                "community" -> RECEIVER_MODE_COMMUNITY
+                "all" -> RECEIVER_MODE_ALL_FRIENDS
+                else -> RECEIVER_MODE_FRIEND
+            }
+
+            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 2 РАЗА В ДЕНЬ
+            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 2 РАЗА В ДЕНЬ
+            if (receiverMode == RECEIVER_MODE_COMMUNITY) {
+                val startOfDay = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+
+                val todayAnchors = AppwriteManager.databases.listDocuments(
+                    DB_ID, ANCHORS_COL_ID,
+                    listOf(
+                        Query.equal("userId", userId),
+                        Query.equal("type", AnchorType.GOING_FISHING.value),
+                        Query.equal("receiverMode", RECEIVER_MODE_COMMUNITY),
+                        Query.greaterThan("createdAt", startOfDay),
+                        Query.limit(10)
+                    )
+                )
+                if (todayAnchors.documents.size >= 2) {
+                    Log.d(TAG, "⛔ Лимит запросов сообществу исчерпан (${todayAnchors.documents.size})")
+                    return@withContext Result.failure(IllegalStateException(ERROR_LIMIT_EXCEEDED))
+                }
+            }
+
             val anchorId = io.appwrite.ID.unique()
             AppwriteManager.databases.createDocument(
                 DB_ID, ANCHORS_COL_ID, anchorId,
@@ -340,23 +380,24 @@ class MessagesRepository(private val context: Context) {
                     "lon" to lon,
                     "plannedDate" to plannedDate,
                     "createdAt" to System.currentTimeMillis(),
-                    "isActive" to true
+                    "isActive" to true,
+                    "receiverMode" to receiverMode
                 )
             )
-            Log.d(TAG, "✅ Якорь создан: $anchorId")
+            Log.d(TAG, "✅ Якорь создан: $anchorId (mode=$receiverMode)")
 
-            val recipients = if (receiverId == "all") {
-                try {
-                    val userDoc = AppwriteManager.databases.getDocument(DB_ID, USERS_COL_ID, userId)
-                    (userDoc.data["friends"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-                } catch (e: Exception) {
-                    Log.w(TAG, "⚠️ Не удалось получить друзей: ${e.message}")
-                    emptyList()
+            val recipients: List<String> = when (receiverMode) {
+                RECEIVER_MODE_COMMUNITY -> findCommunityRecipients(lat, lon, userId)
+                RECEIVER_MODE_ALL_FRIENDS -> {
+                    try {
+                        val userDoc = AppwriteManager.databases.getDocument(DB_ID, USERS_COL_ID, userId)
+                        (userDoc.data["friends"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "⚠️ Не удалось получить друзей: ${e.message}")
+                        emptyList()
+                    }
                 }
-            } else if (receiverId.isNotEmpty()) {
-                listOf(receiverId)
-            } else {
-                emptyList()
+                else -> if (receiverId.isNotEmpty()) listOf(receiverId) else emptyList()
             }
 
             val msgType = when (type) {
@@ -390,6 +431,61 @@ class MessagesRepository(private val context: Context) {
             logError("createAnchor", e)
             Result.failure(e)
         }
+    }
+
+    /**
+     * ✅ Авторы точек в радиусе 200 км от (lat, lon), кроме userId.
+     * Bounding box + Haversine.
+     */
+    private suspend fun findCommunityRecipients(lat: Double, lon: Double, excludeUserId: String): List<String> {
+        val radiusKm = 200.0
+        val latDelta = radiusKm / 111.0
+        val lonDelta = radiusKm / (111.0 * kotlin.math.cos(Math.toRadians(lat)).coerceAtLeast(0.01))
+
+        val minLat = lat - latDelta
+        val maxLat = lat + latDelta
+        val minLon = lon - lonDelta
+        val maxLon = lon + lonDelta
+
+        val spotsResp = try {
+            AppwriteManager.databases.listDocuments(
+                DB_ID, SPOTS_COL_ID,
+                listOf(
+                    Query.greaterThan("latitude", minLat),
+                    Query.lessThan("latitude", maxLat),
+                    Query.greaterThan("longitude", minLon),
+                    Query.lessThan("longitude", maxLon),
+                    Query.limit(500)
+                )
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "⚠️ Ошибка поиска точек по радиусу: ${e.message}")
+            return emptyList()
+        }
+
+        val authors = mutableSetOf<String>()
+        for (doc in spotsResp.documents) {
+            val sLat = (doc.data["latitude"] as? Number)?.toDouble() ?: continue
+            val sLon = (doc.data["longitude"] as? Number)?.toDouble() ?: continue
+            val authorId = doc.data["authorId"] as? String ?: continue
+            if (authorId.isEmpty() || authorId == excludeUserId) continue
+            if (haversineKm(lat, lon, sLat, sLon) <= radiusKm) {
+                authors.add(authorId)
+            }
+        }
+        Log.d(TAG, "👥 Получателей по радиусу: ${authors.size}")
+        return authors.toList()
+    }
+
+    private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = 6371.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2)
+        val c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+        return r * c
     }
 
     suspend fun sendReply(

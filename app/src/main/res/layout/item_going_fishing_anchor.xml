@@ -15,7 +15,7 @@
         android:paddingTop="12dp"
         android:paddingBottom="12dp">
 
-        <!-- ВЕРХНЯЯ СТРОКА: ИКОНКА + ТЕКСТ + ТОЧКА -->
+        <!-- ВЕРХНЯЯ СТРОКА: ИКОНКА + ЗАГОЛОВОК + ТОЧКА + INFO -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -24,23 +24,23 @@
 
             <ImageView
                 android:id="@+id/ivAnchorIcon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@android:drawable/ic_menu_today"
-                app:tint="#2688EB"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:src="@drawable/a19ffde66e841bc056c05a05d0f5bd63"
+                app:tint="#E53935"
                 android:layout_marginEnd="12dp" />
 
             <TextView
-                android:id="@+id/tvAnchorTitle"
+                android:id="@+id/tvAnchorType"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:textColor="#000000"
-                android:lineSpacingExtra="3dp" />
+                android:lineSpacingExtra="3dp"
+                android:visibility="gone" />
 
-            <!-- ✅ СИНЯЯ ТОЧКА (НЕПРОЧИТАННОЕ) -->
             <View
                 android:id="@+id/viewUnreadIndicator"
                 android:layout_width="10dp"
@@ -49,19 +49,50 @@
                 android:background="@drawable/circle_background_blue"
                 android:visibility="gone" />
 
+            <ImageView
+                android:id="@+id/ivInfo"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="8dp"
+                android:src="@drawable/ic_info_circle"
+                android:contentDescription="Открыть карту" />
+
         </LinearLayout>
 
-        <!-- ДАТА -->
+        <!-- СКРЫТЫЕ ПОЛЯ -->
         <TextView
-            android:id="@+id/tvPlannedDate"
+            android:id="@+id/tvAnchorText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#000000"
+            android:lineSpacingExtra="3dp"
+            android:visibility="gone" />
+
+        <!-- ✅ ТЕКСТ СООБЩЕНИЯ — с отступом через paddingStart -->
+        <TextView
+            android:id="@+id/tvAnchorMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:paddingStart="52dp"
+            android:paddingEnd="0dp"
+            android:textSize="14sp"
+            android:textColor="#0077FF"
+            android:lineSpacingExtra="2dp"
+            android:visibility="gone" />
+
+        <!-- ВРЕМЯ СОЗДАНИЯ -->
+        <TextView
+            android:id="@+id/tvAnchorTime"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:textSize="14sp"
-            android:textColor="#2688EB"
             android:textStyle="bold"
-            android:gravity="end"
-            android:visibility="gone" />
+            android:textColor="#818C99"
+            android:gravity="end" />
 
         <!-- ОТВЕТЫ -->
         <LinearLayout
@@ -71,46 +102,6 @@
             android:layout_marginTop="8dp"
             android:orientation="vertical"
             android:visibility="gone" />
-
-        <!-- НИЖНЯЯ СТРОКА С КНОПКОЙ -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="8dp">
-
-            <TextView
-                android:id="@+id/tvRepliesCount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="#818C99"
-                android:visibility="gone"/>
-
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnShowDetails"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Подробнее"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textAllCaps="false"
-                android:textColor="#2688EB"
-                app:cornerRadius="8dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp" />
-
-        </LinearLayout>
 
     </LinearLayout>
 

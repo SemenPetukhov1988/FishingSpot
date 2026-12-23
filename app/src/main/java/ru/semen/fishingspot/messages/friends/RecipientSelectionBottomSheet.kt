@@ -5,13 +5,14 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import ru.semen.fishingspot.R
+import kotlinx.coroutines.withContext
 import ru.semen.fishingspot.databinding.BottomSheetRecipientSelectionBinding
 import ru.semen.fishingspot.messages.MessagesViewModel
 import ru.semen.fishingspot.messages.data.enums.AnchorType
@@ -19,6 +20,7 @@ import ru.semen.fishingspot.messages.notifikation.AnchorCommentBottomSheet
 import ru.semen.fishingspot.messages.notifikation.DateSelectionBottomSheet
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotDateBottomSheet
 import ru.semen.fishingspot.utils.AppwriteManager
+import ru.semen.fishingspot.utils.NetworkMonitor
 import ru.semen.fishingspot.utils.UserSessionManager
 
 class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
@@ -27,6 +29,10 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
     private lateinit var adapter: FriendRecipientAdapter
     private lateinit var messagesViewModel: MessagesViewModel
+    private lateinit var networkMonitor: NetworkMonitor
+
+    // ✅ Защита от двойного выбора (двойной тап)
+    private var isHandlingSelection = false
 
     companion object {
         fun newInstance(anchorType: AnchorType): RecipientSelectionBottomSheet {
@@ -52,25 +58,86 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         messagesViewModel = ViewModelProvider(requireActivity())[MessagesViewModel::class.java]
+        networkMonitor = NetworkMonitor.getInstance(requireContext())
 
         val anchorTypeValue = arguments?.getString("anchor_type") ?: AnchorType.ON_FISHING.value
         val anchorType = AnchorType.fromString(anchorTypeValue)
 
         adapter = FriendRecipientAdapter { friendId ->
-            handleFriendSelected(friendId, anchorType)
+            // ✅ Проверка сети перед переходом
+            checkNetworkAndProceed {
+                handleFriendSelected(friendId, anchorType)
+            }
         }
 
         binding.rvFriends.layoutManager = LinearLayoutManager(requireContext())
         binding.rvFriends.adapter = adapter
 
         binding.btnAllFriends.setOnClickListener {
-            handleFriendSelected("all", anchorType)
+            // ✅ Проверка сети перед переходом
+            checkNetworkAndProceed {
+                handleFriendSelected("all", anchorType)
+            }
+        }
+
+        // ✅ Кнопка "Всему сообществу" — только для GOING_FISHING
+        if (anchorType == AnchorType.GOING_FISHING) {
+            binding.btnCommunity.visibility = View.VISIBLE
+            binding.btnCommunity.setOnClickListener {
+                // ✅ Локальная проверка лимита (2 в день) — тост прямо здесь, до перехода на карту
+                if (!messagesViewModel.canSendCommunity()) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Лимит запросов на сегодня исчерпан (2 в день)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
+                }
+                // ✅ Проверка сети перед переходом
+                checkNetworkAndProceed {
+                    handleFriendSelected("community", anchorType)
+                }
+            }
+        } else {
+            binding.btnCommunity.visibility = View.GONE
         }
 
         loadFriends()
     }
 
+    /**
+     * ✅ Проверка сети + лёгкий пинг сервера перед переходом.
+     * Если сети нет или сервер не отвечает — тост, не пускаем дальше.
+     */
+    private fun checkNetworkAndProceed(onSuccess: () -> Unit) {
+        if (networkMonitor.value != true) {
+            Toast.makeText(requireContext(), "Нет соединения, попробуйте позже", Toast.LENGTH_SHORT).show()
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val userId = UserSessionManager.getCurrentUserId(requireContext()) ?: return@withContext false
+                    AppwriteManager.databases.getDocument(DB_ID, USERS_COL_ID, userId)
+                    true
+                } catch (e: Exception) {
+                    Log.w("RECIPIENT_SHEET", "Пинг сервера не удался: ${e.message}")
+                    false
+                }
+            }
+            if (ok) {
+                onSuccess()
+            } else {
+                Toast.makeText(requireContext(), "Нет соединения, попробуйте позже", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun handleFriendSelected(receiverId: String, anchorType: AnchorType) {
+        // ✅ Защита от двойного тапа: обрабатываем только первый
+        if (isHandlingSelection) return
+        isHandlingSelection = true
+
         dismiss()
 
         when (anchorType) {

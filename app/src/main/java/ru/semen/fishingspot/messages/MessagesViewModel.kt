@@ -30,6 +30,9 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     private val messagesRepository = MessagesRepository(application.applicationContext)
     private val friendsRepository = FriendsRepository(application.applicationContext)
 
+    // ✅ Локальный лимит запросов "Всему сообществу" (2 в день, SharedPreferences)
+    private val communityLimit = CommunityLimitStorage(application.applicationContext)
+
     private val _uiState = MutableStateFlow<MessagesUiState>(MessagesUiState.Loading)
     val uiState: StateFlow<MessagesUiState> = _uiState.asStateFlow()
 
@@ -50,6 +53,9 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     private var isLoading = false
 
     fun switchTab(tab: TabType) { _currentTab.value = tab }
+
+    /** ✅ Можно ли отправить ещё один запрос "Всему сообществу" (лимит 2/день, локально). */
+    fun canSendCommunity(): Boolean = communityLimit.canSend()
 
     fun loadFeed() {
         if (isLoading) return
@@ -203,8 +209,18 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
             val userName = getCurrentUserName()
             messagesRepository.createAnchor(userId, userName, type, contentText, lat, lon, plannedDate, receiverId)
-                .onSuccess { loadFeed(); _messages.emit("Якорь создан! 🎣") }
-                .onFailure { error -> _messages.emit("Ошибка создания: ${error.message}") }
+                .onSuccess {
+                    // ✅ Успешный запрос "Всему сообществу" — увеличиваем локальный счётчик
+                    if (receiverId == "community") {
+                        communityLimit.increment()
+                    }
+                    loadFeed()
+                    _messages.emit("Якорь создан! 🎣")
+                }
+                .onFailure { error ->
+                    // ✅ Меняем uiState, чтобы SendFishingSignalFragment разблокировался и показал тост
+                    _uiState.value = MessagesUiState.Error(error.message ?: "Ошибка создания")
+                }
         }
     }
 
@@ -237,7 +253,6 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             )
                 .onSuccess { loadFeed(); _messages.emit("Ответ отправлен! 🎣") }
                 .onFailure { error ->
-                    // ✅ Если сервер сказал «уже отвечали» — понятный тост
                     if (error.message == MessagesRepository.ERROR_ALREADY_REPLIED) {
                         _messages.emit("Вы уже ответили на это приглашение")
                     } else {

@@ -13,5 +13,6 @@ data class Anchor(
     val zoom: Double = 15.0,
     val plannedDate: Long = 0L,         // Дата поездки (мс)
     val createdAt: Long = 0L,           // Время создания (мс)
-    val isActive: Boolean = true        // Активен ли якорь
+    val isActive: Boolean = true,       // Активен ли якорь
+    val receiverMode: String = ""       // ✅ Режим получателя: friend / all_friends / community
 )
