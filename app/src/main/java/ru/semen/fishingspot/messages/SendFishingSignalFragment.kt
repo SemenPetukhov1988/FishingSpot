@@ -51,7 +51,10 @@ class SendFishingSignalFragment : Fragment() {
     private var plannedDate: Long = 0L
     private var customComment: String? = null
 
-    // ✅ Таймаут на создание якоря (страховка при нестабильной сети)
+    // ✅ Для JOINT_TRIP
+    private var jointRole: String = ""
+    private var contact: String = ""
+
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private val createTimeoutRunnable = Runnable {
         if (isAnchorCreating) {
@@ -105,7 +108,11 @@ class SendFishingSignalFragment : Fragment() {
         plannedDate = arguments?.getLong("planned_date_millis") ?: 0L
         customComment = arguments?.getString("comment_text")?.takeIf { it.isNotBlank() }
 
-        Log.d(TAG, "🚀 Якорь. Тип: $anchorType, Получатель: $receiverId, Дата: $plannedDate, Коммент: ${customComment ?: "нет"}")
+        // ✅ Для JOINT_TRIP
+        jointRole = arguments?.getString("joint_role") ?: ""
+        contact = arguments?.getString("contact") ?: ""
+
+        Log.d(TAG, "🚀 Якорь. Тип: $anchorType, Получатель: $receiverId, Дата: $plannedDate, Коммент: ${customComment ?: "нет"}, Роль: $jointRole, Контакт: $contact")
 
         setupMap()
         observeSendResult()
@@ -133,7 +140,6 @@ class SendFishingSignalFragment : Fragment() {
             isAnchorCreating = true
             binding.btnConfirm.isEnabled = false
 
-            // ✅ Запускаем таймаут (15 сек)
             timeoutHandler.removeCallbacks(createTimeoutRunnable)
             timeoutHandler.postDelayed(createTimeoutRunnable, 15_000L)
 
@@ -143,7 +149,9 @@ class SendFishingSignalFragment : Fragment() {
                 lat = lat,
                 lon = lon,
                 plannedDate = plannedDate,
-                receiverId = receiverId
+                receiverId = receiverId,
+                jointRole = jointRole,
+                contact = contact
             )
         }
 
@@ -248,6 +256,7 @@ class SendFishingSignalFragment : Fragment() {
         AnchorType.ON_FISHING -> "Я сейчас на рыбалке, приезжай!"
         AnchorType.GOING_FISHING -> ""
         AnchorType.REQUEST_SPOT -> "Посоветуйте хорошее место для рыбалки!"
+        AnchorType.JOINT_TRIP -> ""   // ✅ текст не обязателен
     }
 
     override fun onResume() {

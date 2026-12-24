@@ -18,6 +18,7 @@ import ru.semen.fishingspot.messages.MessagesViewModel
 import ru.semen.fishingspot.messages.data.enums.AnchorType
 import ru.semen.fishingspot.messages.notifikation.AnchorCommentBottomSheet
 import ru.semen.fishingspot.messages.notifikation.DateSelectionBottomSheet
+import ru.semen.fishingspot.messages.notifikation.JointTripDateBottomSheet
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotDateBottomSheet
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.NetworkMonitor
@@ -31,7 +32,6 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
     private lateinit var messagesViewModel: MessagesViewModel
     private lateinit var networkMonitor: NetworkMonitor
 
-    // ✅ Защита от двойного выбора (двойной тап)
     private var isHandlingSelection = false
 
     companion object {
@@ -64,7 +64,6 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
         val anchorType = AnchorType.fromString(anchorTypeValue)
 
         adapter = FriendRecipientAdapter { friendId ->
-            // ✅ Проверка сети перед переходом
             checkNetworkAndProceed {
                 handleFriendSelected(friendId, anchorType)
             }
@@ -74,17 +73,13 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
         binding.rvFriends.adapter = adapter
 
         binding.btnAllFriends.setOnClickListener {
-            // ✅ Проверка сети перед переходом
             checkNetworkAndProceed {
                 handleFriendSelected("all", anchorType)
             }
         }
 
-        // ✅ Кнопка "Всему сообществу" — только для GOING_FISHING
-        // ✅ Кнопка "Всему сообществу" — для GOING_FISHING и REQUEST_SPOT
-        // ✅ Кнопка "Всему сообществу" — для GOING_FISHING и REQUEST_SPOT
-        // ✅ Кнопка "Всему сообществу" — для GOING_FISHING и REQUEST_SPOT
-        if (anchorType == AnchorType.GOING_FISHING || anchorType == AnchorType.REQUEST_SPOT) {
+        // ✅ Кнопка "Всему сообществу" — для GOING_FISHING, REQUEST_SPOT, JOINT_TRIP
+        if (anchorType == AnchorType.GOING_FISHING || anchorType == AnchorType.REQUEST_SPOT || anchorType == AnchorType.JOINT_TRIP) {
             binding.btnCommunity.visibility = View.VISIBLE
             binding.btnCommunity.setOnClickListener {
                 if (!messagesViewModel.canSendCommunity(anchorType)) {
@@ -106,10 +101,6 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
         loadFriends()
     }
 
-    /**
-     * ✅ Проверка сети + лёгкий пинг сервера перед переходом.
-     * Если сети нет или сервер не отвечает — тост, не пускаем дальше.
-     */
     private fun checkNetworkAndProceed(onSuccess: () -> Unit) {
         if (networkMonitor.value != true) {
             Toast.makeText(requireContext(), "Нет соединения, попробуйте позже", Toast.LENGTH_SHORT).show()
@@ -135,7 +126,6 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
     }
 
     private fun handleFriendSelected(receiverId: String, anchorType: AnchorType) {
-        // ✅ Защита от двойного тапа: обрабатываем только первый
         if (isHandlingSelection) return
         isHandlingSelection = true
 
@@ -158,8 +148,14 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
                 ).show(parentFragmentManager, "recommend_spot_date")
             }
 
+            AnchorType.JOINT_TRIP -> {
+                JointTripDateBottomSheet.newInstance(
+                    anchorType = AnchorType.JOINT_TRIP,
+                    receiverId = receiverId
+                ).show(parentFragmentManager, "joint_trip_date")
+            }
+
             else -> {
-                // ✅ ON_FISHING → шторка с сообщением → потом карта
                 AnchorCommentBottomSheet.newInstance(
                     anchorType = anchorType,
                     receiverId = receiverId

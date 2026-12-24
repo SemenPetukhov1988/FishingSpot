@@ -50,7 +50,9 @@ class MessagesAdapter(
     private val onPublishDraft: ((draftId: String) -> Unit)? = null,
     private val onShowDraftOnMap: ((draftId: String) -> Unit)? = null,
     private val onReplyAuthorClick: ((senderId: String) -> Unit)? = null,
-    private val onJoinFishingClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null
+    private val onJoinFishingClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
+    // ✅ НОВЫЙ КОЛБЭК: отклик на совместный выезд (JOIN/TAKE) → диалог с контактом
+    private val onJointTripReplyClick: ((anchorId: String, anchorOwnerId: String, replyType: ReplyType) -> Unit)? = null
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -61,9 +63,9 @@ class MessagesAdapter(
         const val VIEW_TYPE_ANCHOR_NOTIFICATION = 4
         const val VIEW_TYPE_GOING_FISHING_ANCHOR = 5
         const val VIEW_TYPE_COMMENT_NOTIFICATION = 6
+        const val VIEW_TYPE_JOINT_TRIP_ANCHOR = 7   // ✅ НОВЫЙ
     }
 
-    // ✅ Локальная защита от повторного ответа на приглашение ON_FISHING (JOIN/WISH)
     private val answeredFishingAnchors: MutableSet<String> = mutableSetOf()
 
     fun getItemAt(position: Int): FeedItem? =
@@ -78,6 +80,7 @@ class MessagesAdapter(
         }
         is AnchorGroupItem -> VIEW_TYPE_ANCHOR_GROUP
         is GoingFishingAnchorItem -> VIEW_TYPE_GOING_FISHING_ANCHOR
+        is JointTripAnchorItem -> VIEW_TYPE_JOINT_TRIP_ANCHOR
         is AnchorNotificationItem -> VIEW_TYPE_ANCHOR_NOTIFICATION
         is AnchorReplyNotificationItem -> VIEW_TYPE_REPLY_NOTIFICATION
     }
@@ -87,6 +90,7 @@ class MessagesAdapter(
         VIEW_TYPE_FRIEND_REQUEST -> FriendRequestViewHolder(ItemFriendRequestBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_ANCHOR_GROUP -> AnchorGroupViewHolder(ItemAnchorSignalBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_GOING_FISHING_ANCHOR -> GoingFishingAnchorViewHolder(ItemGoingFishingAnchorBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+        VIEW_TYPE_JOINT_TRIP_ANCHOR -> JointTripAnchorViewHolder(ItemJointTripAnchorBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_ANCHOR_NOTIFICATION -> IncomingSignalViewHolder(ItemOnFishingSignalBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_REPLY_NOTIFICATION -> ReplyNotifViewHolder(ItemMessageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         VIEW_TYPE_COMMENT_NOTIFICATION -> CommentNotifViewHolder(
@@ -102,6 +106,7 @@ class MessagesAdapter(
             is FriendRequestViewHolder -> holder.bind(item as SimpleMessageItem)
             is AnchorGroupViewHolder -> holder.bind(item as AnchorGroupItem)
             is GoingFishingAnchorViewHolder -> holder.bind(item as GoingFishingAnchorItem)
+            is JointTripAnchorViewHolder -> holder.bind(item as JointTripAnchorItem)
             is IncomingSignalViewHolder -> holder.bind(item as AnchorNotificationItem)
             is ReplyNotifViewHolder -> holder.bind(item as AnchorReplyNotificationItem)
             is CommentNotifViewHolder -> holder.bind(item as SimpleMessageItem)
@@ -258,7 +263,6 @@ class MessagesAdapter(
         fun bind(item: AnchorGroupItem) {
             val anchor = item.anchor
 
-            // ✅ Заголовок + текст сообщения — для ON_FISHING и REQUEST_SPOT
             when (anchor.type) {
                 AnchorType.ON_FISHING -> {
                     binding.tvAnchorType.visibility = View.VISIBLE
@@ -323,7 +327,49 @@ class MessagesAdapter(
 
             binding.tvAnchorText.visibility = View.GONE
 
-            // ✅ Текст автора внизу: эмодзи + кавычки (как у ON_FISHING)
+            val extra = anchor.contentText?.trim().orEmpty()
+            if (extra.isNotEmpty()) {
+                binding.tvAnchorMessage.visibility = View.VISIBLE
+                binding.tvAnchorMessage.text = "💬 «$extra»"
+            } else {
+                binding.tvAnchorMessage.visibility = View.GONE
+            }
+
+            binding.ivAnchorIcon.setImageResource(R.drawable.a19ffde66e841bc056c05a05d0f5bd63)
+            binding.ivAnchorIcon.clearColorFilter()
+
+            binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
+
+            binding.containerReplies.removeAllViews()
+            binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
+            item.replies.forEach { reply ->
+                binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
+            }
+
+            binding.ivInfo.setOnClickListener {
+                onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
+            }
+
+            binding.root.setOnClickListener(null)
+            binding.root.isClickable = false
+        }
+    }
+
+    // 4.1. Мой якорь (JOINT_TRIP)
+    inner class JointTripAnchorViewHolder(private val binding: ItemJointTripAnchorBinding) : RecyclerView.ViewHolder(binding.root) {
+        fun bind(item: JointTripAnchorItem) {
+            val anchor = item.anchor
+
+            binding.tvAnchorType.visibility = View.VISIBLE
+            binding.tvAnchorType.text = "Совместный выезд"
+
+            binding.tvJointRole.visibility = View.VISIBLE
+            binding.tvJointRole.text = when (anchor.jointRole) {
+                "take" -> "Возьму попутчика"
+                "join" -> "Хочу быть попутчиком"
+                else -> ""
+            }
+
             val extra = anchor.contentText?.trim().orEmpty()
             if (extra.isNotEmpty()) {
                 binding.tvAnchorMessage.visibility = View.VISIBLE
@@ -431,7 +477,6 @@ class MessagesAdapter(
                 AnchorType.REQUEST_SPOT -> {
                     binding.tvSenderName.text = "${msg.senderName} ищет место для рыбалки — нужна рекомендация"
 
-                    // ✅ Текст автора (эмодзи + кавычки)
                     val extra = anchor.contentText?.trim().orEmpty()
                     if (extra.isNotEmpty()) {
                         binding.tvMessageText.visibility = View.VISIBLE
@@ -446,6 +491,48 @@ class MessagesAdapter(
                     binding.btnWishGoodFishing.setOnClickListener {
                         if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
                         onRecommendSpotClick?.invoke(msg.anchorId, anchor.userId)
+                    }
+                }
+                AnchorType.JOINT_TRIP -> {
+                    val roleText = when (anchor.jointRole) {
+                        "take" -> "готов взять попутчика"
+                        "join" -> "ищет попутчика"
+                        else -> "совместный выезд"
+                    }
+                    val dateStr = SimpleDateFormat("d MMMM yyyy", Locale.getDefault())
+                        .format(Date(anchor.plannedDate)) + " года"
+                    binding.tvSenderName.text = "${msg.senderName} $roleText на рыбалку $dateStr"
+
+                    // ✅ Текст автора + контакт (из уведомления) — вариант A
+                    val extra = anchor.contentText?.trim().orEmpty()
+                    val contactLine = msg.contentText?.trim().orEmpty()
+                    if (extra.isNotEmpty() || contactLine.isNotEmpty()) {
+                        binding.tvMessageText.visibility = View.VISIBLE
+                        binding.tvMessageText.text = buildString {
+                            if (extra.isNotEmpty()) append("💬 «$extra»")
+                            if (extra.isNotEmpty() && contactLine.isNotEmpty()) append("\n\n")
+                            if (contactLine.isNotEmpty()) append(contactLine)
+                        }
+                    } else {
+                        binding.tvMessageText.visibility = View.GONE
+                    }
+
+                    binding.btnShowOnMap.visibility = View.GONE
+                    binding.btnDeclineFishing.visibility = View.GONE
+                    binding.btnWishGoodFishing.visibility = View.VISIBLE
+
+                    if (anchor.jointRole == "take") {
+                        binding.btnWishGoodFishing.text = "Я с тобой"
+                        binding.btnWishGoodFishing.setOnClickListener {
+                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                            onJointTripReplyClick?.invoke(msg.anchorId, anchor.userId, ReplyType.JOIN)
+                        }
+                    } else {
+                        binding.btnWishGoodFishing.text = "Готов взять"
+                        binding.btnWishGoodFishing.setOnClickListener {
+                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                            onJointTripReplyClick?.invoke(msg.anchorId, anchor.userId, ReplyType.TAKE)
+                        }
                     }
                 }
             }
@@ -590,7 +677,12 @@ class MessagesAdapter(
                         }
                     }
                     tvText.text = when (reply.type) {
-                        ReplyType.JOIN -> "${reply.senderName} приедет! 💪"
+                        ReplyType.JOIN -> if (reply.contact.isNotBlank())
+                            "${reply.senderName} с тобой 💪 (контакт: ${reply.contact})"
+                        else "${reply.senderName} с тобой 💪"
+                        ReplyType.TAKE -> if (reply.contact.isNotBlank())
+                            "${reply.senderName} готов взять 🚗 (контакт: ${reply.contact})"
+                        else "${reply.senderName} готов взять 🚗"
                         ReplyType.WISH -> "${reply.senderName} не сможет приехать 😔"
                         ReplyType.ADVICE -> "${reply.senderName}: \"${reply.replyText}\""
                         else -> "${reply.senderName}: ${reply.replyText}"
@@ -610,6 +702,7 @@ class MessagesAdapter(
             is SimpleMessageItem -> item.message.id
             is AnchorGroupItem -> item.anchor.id
             is GoingFishingAnchorItem -> item.anchor.id
+            is JointTripAnchorItem -> item.anchor.id
             is AnchorNotificationItem -> item.message.id
             is AnchorReplyNotificationItem -> item.notification.id
         }

@@ -41,3 +41,9 @@ data class AnchorReplyNotificationItem(
 ) : FeedItem {
     override val timestamp: Long = notification.createdAt
 }
+
+data class JointTripAnchorItem(
+    val anchor: Anchor,
+    val replies: List<AnchorReply> = emptyList(),
+    override val timestamp: Long = maxOf(anchor.createdAt, replies.maxOfOrNull { it.createdAt } ?: 0L)
+) : FeedItem

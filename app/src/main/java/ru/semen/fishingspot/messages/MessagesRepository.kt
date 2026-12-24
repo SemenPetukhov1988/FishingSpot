@@ -51,7 +51,8 @@ class MessagesRepository(private val context: Context) {
             plannedDate = (d["plannedDate"] as? Number)?.toLong() ?: 0L,
             createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L,
             isActive = d["isActive"] as? Boolean ?: true,
-            receiverMode = d["receiverMode"] as? String ?: ""
+            receiverMode = d["receiverMode"] as? String ?: "",
+            jointRole = d["jointRole"] as? String ?: ""
         )
     }
 
@@ -116,7 +117,8 @@ class MessagesRepository(private val context: Context) {
                             recSpotLat = (rd["recSpotLat"] as? Number)?.toDouble() ?: 0.0,
                             recSpotLon = (rd["recSpotLon"] as? Number)?.toDouble() ?: 0.0,
                             createdAt = (rd["createdAt"] as? Number)?.toLong() ?: 0L,
-                            isRead = rd["isRead"] as? Boolean ?: false
+                            isRead = rd["isRead"] as? Boolean ?: false,
+                            contact = rd["contact"] as? String ?: ""
                         )
                     }
                 }
@@ -124,7 +126,7 @@ class MessagesRepository(private val context: Context) {
 
             val friendAnchorIds = userMessages
                 .filter { it.anchorId.isNotEmpty() && it.anchorId !in myAnchorIds }
-                .filter { it.type in setOf(MessageTypeV2.ANCHOR_ON_FISHING, MessageTypeV2.ANCHOR_GOING_FISHING, MessageTypeV2.SPOT_REQUEST) }
+                .filter { it.type in setOf(MessageTypeV2.ANCHOR_ON_FISHING, MessageTypeV2.ANCHOR_GOING_FISHING, MessageTypeV2.ANCHOR_JOINT_TRIP, MessageTypeV2.SPOT_REQUEST) }
                 .map { it.anchorId }.distinct()
 
             val friendAnchorsMap = mutableMapOf<String, Anchor>()
@@ -145,10 +147,10 @@ class MessagesRepository(private val context: Context) {
 
             for (anchor in myAnchors) {
                 val replies = repliesByAnchor[anchor.id] ?: emptyList()
-                if (anchor.type == AnchorType.GOING_FISHING) {
-                    feedItems.add(GoingFishingAnchorItem(anchor, replies))
-                } else {
-                    feedItems.add(AnchorGroupItem(anchor, replies))
+                when (anchor.type) {
+                    AnchorType.GOING_FISHING -> feedItems.add(GoingFishingAnchorItem(anchor, replies))
+                    AnchorType.JOINT_TRIP -> feedItems.add(JointTripAnchorItem(anchor, replies))
+                    else -> feedItems.add(AnchorGroupItem(anchor, replies))
                 }
             }
 
@@ -156,6 +158,7 @@ class MessagesRepository(private val context: Context) {
                 when (msg.type) {
                     MessageTypeV2.ANCHOR_ON_FISHING,
                     MessageTypeV2.ANCHOR_GOING_FISHING,
+                    MessageTypeV2.ANCHOR_JOINT_TRIP,
                     MessageTypeV2.SPOT_REQUEST -> {
                         val friendAnchor = friendAnchorsMap[msg.anchorId]
                         if (friendAnchor != null) {
@@ -219,13 +222,7 @@ class MessagesRepository(private val context: Context) {
             }
 
             val sortedItems = feedItems.sortedWith(
-                compareByDescending<FeedItem> { item ->
-                    when (item) {
-                        is AnchorGroupItem -> item.timestamp
-                        is GoingFishingAnchorItem -> item.timestamp
-                        else -> item.timestamp
-                    }
-                }
+                compareByDescending<FeedItem> { item -> item.timestamp }
             )
 
             Result.success(sortedItems)
@@ -330,10 +327,13 @@ class MessagesRepository(private val context: Context) {
         lat: Double,
         lon: Double,
         plannedDate: Long = 0L,
-        receiverId: String = ""
+        receiverId: String = "",
+        jointRole: String = "",
+        contact: String = ""
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val senderAvatarUrl = ProfileCache.getAvatar(userId)
+            // ✅ senderAvatarUrl non-null (String)
+            val senderAvatarUrl = ProfileCache.getAvatar(userId) ?: ""
 
             // ✅ Определяем режим получателя
             val receiverMode = when (receiverId) {
@@ -342,7 +342,7 @@ class MessagesRepository(private val context: Context) {
                 else -> RECEIVER_MODE_FRIEND
             }
 
-            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 2 РАЗА В ДЕНЬ (общий для всех типов)
+            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 7 РАЗ В ДЕНЬ (по типу)
             if (receiverMode == RECEIVER_MODE_COMMUNITY) {
                 val startOfDay = Calendar.getInstance().apply {
                     set(Calendar.HOUR_OF_DAY, 0)
@@ -355,7 +355,7 @@ class MessagesRepository(private val context: Context) {
                     DB_ID, ANCHORS_COL_ID,
                     listOf(
                         Query.equal("userId", userId),
-                        Query.equal("type", type.value),   // ✅ лимит по типу создаваемого якоря
+                        Query.equal("type", type.value),
                         Query.equal("receiverMode", RECEIVER_MODE_COMMUNITY),
                         Query.greaterThan("createdAt", startOfDay),
                         Query.limit(10)
@@ -380,7 +380,8 @@ class MessagesRepository(private val context: Context) {
                     "plannedDate" to plannedDate,
                     "createdAt" to System.currentTimeMillis(),
                     "isActive" to true,
-                    "receiverMode" to receiverMode
+                    "receiverMode" to receiverMode,
+                    "jointRole" to jointRole
                 )
             )
             Log.d(TAG, "✅ Якорь создан: $anchorId (mode=$receiverMode)")
@@ -403,22 +404,32 @@ class MessagesRepository(private val context: Context) {
                 AnchorType.ON_FISHING -> MessageTypeV2.ANCHOR_ON_FISHING
                 AnchorType.GOING_FISHING -> MessageTypeV2.ANCHOR_GOING_FISHING
                 AnchorType.REQUEST_SPOT -> MessageTypeV2.SPOT_REQUEST
+                AnchorType.JOINT_TRIP -> MessageTypeV2.ANCHOR_JOINT_TRIP
             }
+
+            // ✅ Для JOINT_TRIP — контакт автора в contentText уведомления (роль уже в заголовке)
+            val notifContentText: String? = if (type == AnchorType.JOINT_TRIP) {
+                "Для связи: $contact"
+            } else null
 
             for (friendId in recipients) {
                 try {
+                    val msgData = mutableMapOf<String, Any>(
+                        "senderId" to userId,
+                        "senderName" to userName,
+                        "senderAvatarUrl" to senderAvatarUrl,
+                        "recipientId" to friendId,
+                        "type" to msgType.value,
+                        "anchorId" to anchorId,
+                        "isRead" to false,
+                        "createdAt" to System.currentTimeMillis()
+                    )
+                    if (notifContentText != null) {
+                        msgData["contentText"] = notifContentText
+                    }
                     AppwriteManager.databases.createDocument(
                         DB_ID, MESSAGES_COL_ID, io.appwrite.ID.unique(),
-                        mapOf(
-                            "senderId" to userId,
-                            "senderName" to userName,
-                            "senderAvatarUrl" to senderAvatarUrl,
-                            "recipientId" to friendId,
-                            "type" to msgType.value,
-                            "anchorId" to anchorId,
-                            "isRead" to false,
-                            "createdAt" to System.currentTimeMillis()
-                        )
+                        msgData
                     )
                 } catch (e: Exception) {
                     Log.w(TAG, "⚠️ Не удалось отправить $friendId: ${e.message}")
@@ -433,8 +444,7 @@ class MessagesRepository(private val context: Context) {
     }
 
     /**
-     * ✅ Авторы точек в радиусе 200 км от (lat, lon), кроме userId.
-     * Bounding box + Haversine.
+     * ✅ Авторы точек в радиусе 500 км от (lat, lon), кроме userId.
      */
     private suspend fun findCommunityRecipients(lat: Double, lon: Double, excludeUserId: String): List<String> {
         val radiusKm = 500.0
@@ -496,7 +506,8 @@ class MessagesRepository(private val context: Context) {
         replyType: ReplyType,
         replyText: String,
         recSpotLat: Double = 0.0,
-        recSpotLon: Double = 0.0
+        recSpotLon: Double = 0.0,
+        contact: String = ""
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             Log.d("REPLY_DEBUG", "📥 [sendReply] Получен anchorOwnerId: '$anchorOwnerId' для якоря: '$anchorId'")
@@ -505,8 +516,8 @@ class MessagesRepository(private val context: Context) {
                 Log.e("REPLY_DEBUG", "❌ ВНИМАНИЕ: anchorOwnerId ПУСТОЙ! Значит, он не дошел из UI.")
             }
 
-            // ✅ СЕРВЕРНАЯ ЗАЩИТА ОТ ПОВТОРНОГО ОТВЕТА — ТОЛЬКО ДЛЯ JOIN/WISH
-            if (replyType == ReplyType.JOIN || replyType == ReplyType.WISH) {
+            // ✅ СЕРВЕРНАЯ ЗАЩИТА ОТ ПОВТОРНОГО ОТВЕТА — ТОЛЬКО ДЛЯ JOIN/WISH/TAKE
+            if (replyType == ReplyType.JOIN || replyType == ReplyType.WISH || replyType == ReplyType.TAKE) {
                 val existing = AppwriteManager.databases.listDocuments(
                     DB_ID, REPLIES_COL_ID,
                     listOf(
@@ -517,7 +528,7 @@ class MessagesRepository(private val context: Context) {
                 )
                 val alreadyAnswered = existing.documents.any { doc ->
                     val t = doc.data["type"] as? String ?: ""
-                    t == ReplyType.JOIN.value || t == ReplyType.WISH.value
+                    t == ReplyType.JOIN.value || t == ReplyType.WISH.value || t == ReplyType.TAKE.value
                 }
                 if (alreadyAnswered) {
                     Log.d(TAG, "⛔ [sendReply] Пользователь $userId уже ответил на якорь $anchorId")
@@ -538,7 +549,8 @@ class MessagesRepository(private val context: Context) {
                     "recSpotLat" to recSpotLat,
                     "recSpotLon" to recSpotLon,
                     "createdAt" to System.currentTimeMillis(),
-                    "isRead" to false
+                    "isRead" to false,
+                    "contact" to contact
                 )
             )
             Log.d(TAG, "✅ Ответ создан (автор якоря: $anchorOwnerId)")

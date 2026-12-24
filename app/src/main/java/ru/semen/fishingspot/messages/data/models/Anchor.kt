@@ -14,5 +14,6 @@ data class Anchor(
     val plannedDate: Long = 0L,         // Дата поездки (мс)
     val createdAt: Long = 0L,           // Время создания (мс)
     val isActive: Boolean = true,       // Активен ли якорь
-    val receiverMode: String = ""       // ✅ Режим получателя: friend / all_friends / community
+    val receiverMode: String = "",      // ✅ Режим получателя: friend / all_friends / community
+    val jointRole: String = ""          // ✅ НОВЫЙ: роль в совместном выезде: take / join
 )

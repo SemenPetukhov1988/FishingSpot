@@ -24,7 +24,6 @@ class SignalTypeBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // ✅ Кнопки теперь передают только AnchorType
         binding.btnOnFishing.setOnClickListener {
             dismiss()
             openRecipientSheet(AnchorType.ON_FISHING)
@@ -39,13 +38,17 @@ class SignalTypeBottomSheet : BottomSheetDialogFragment() {
             dismiss()
             openRecipientSheet(AnchorType.REQUEST_SPOT)
         }
+
+        // ✅ НОВАЯ КНОПКА: Совместный выезд
+        binding.btnJointTrip.setOnClickListener {
+            dismiss()
+            openRecipientSheet(AnchorType.JOINT_TRIP)
+        }
     }
 
     private fun openRecipientSheet(anchorType: AnchorType) {
         if (parentFragmentManager.findFragmentByTag("recipient_sheet") != null) return
 
-        // ⚠️ ВАЖНО: RecipientSelectionBottomSheet должен быть обновлен
-        // (см. код ниже), чтобы принимать anchorType вместо старых параметров
         RecipientSelectionBottomSheet.newInstance(anchorType)
             .show(parentFragmentManager, "recipient_sheet")
     }

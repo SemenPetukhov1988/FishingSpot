@@ -36,9 +36,11 @@ import ru.semen.fishingspot.messages.data.AnchorGroupItem
 import ru.semen.fishingspot.messages.data.AnchorNotificationItem
 import ru.semen.fishingspot.messages.data.AnchorReplyNotificationItem
 import ru.semen.fishingspot.messages.data.GoingFishingAnchorItem
+import ru.semen.fishingspot.messages.data.JointTripAnchorItem
 import ru.semen.fishingspot.messages.data.SimpleMessageItem
 import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
 import ru.semen.fishingspot.messages.data.enums.ReplyType
+import ru.semen.fishingspot.messages.notifikation.JointTripReplyDialog
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotMapDialog
 import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
 import ru.semen.fishingspot.messages.notifikation.SpotRecommendationMapDialog
@@ -169,6 +171,7 @@ class MessagesFragment : Fragment() {
                     is SimpleMessageItem -> item.message.senderId
                     is AnchorGroupItem -> item.anchor.userId
                     is GoingFishingAnchorItem -> item.anchor.userId
+                    is JointTripAnchorItem -> item.anchor.userId
                     is AnchorNotificationItem -> item.message.senderId
                     is AnchorReplyNotificationItem -> item.reply?.senderId ?: item.notification.senderId
                 }
@@ -265,9 +268,13 @@ class MessagesFragment : Fragment() {
                 EditProfileDialog.newInstance(senderId)
                     .show(childFragmentManager, "profile")
             },
-            // ✅ НОВЫЙ КОЛБЭК: «Приеду» (JOIN)
             onJoinFishingClick = { anchorId, anchorOwnerId ->
                 messagesViewModel.sendReply(anchorId, anchorOwnerId, ReplyType.JOIN, "Я приеду!")
+            },
+            // ✅ НОВЫЙ КОЛБЭК: отклик на совместный выезд (JOIN/TAKE) → диалог с контактом
+            onJointTripReplyClick = { anchorId, anchorOwnerId, replyType ->
+                JointTripReplyDialog.newInstance(anchorId, anchorOwnerId, replyType)
+                    .show(childFragmentManager, "joint_trip_reply")
             }
         )
 
@@ -384,6 +391,9 @@ class MessagesFragment : Fragment() {
                 visibleUnreadAnchorId = item.anchor.id
                 break
             } else if (item is GoingFishingAnchorItem && item.replies.any { !it.isRead }) {
+                visibleUnreadAnchorId = item.anchor.id
+                break
+            } else if (item is JointTripAnchorItem && item.replies.any { !it.isRead }) {
                 visibleUnreadAnchorId = item.anchor.id
                 break
             }

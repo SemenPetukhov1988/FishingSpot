@@ -30,7 +30,6 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     private val messagesRepository = MessagesRepository(application.applicationContext)
     private val friendsRepository = FriendsRepository(application.applicationContext)
 
-    // ✅ Локальный лимит запросов "Всему сообществу" (2 в день, SharedPreferences, отдельно по типу)
     private val communityLimit = CommunityLimitStorage(application.applicationContext)
 
     private val _uiState = MutableStateFlow<MessagesUiState>(MessagesUiState.Loading)
@@ -54,7 +53,6 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
     fun switchTab(tab: TabType) { _currentTab.value = tab }
 
-    /** ✅ Можно ли отправить ещё один запрос "Всему сообществу" для конкретного типа (лимит 2/день, локально). */
     fun canSendCommunity(type: AnchorType): Boolean = communityLimit.canSend(type.value)
 
     fun loadFeed() {
@@ -138,6 +136,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 when (item) {
                     is AnchorGroupItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
                     is GoingFishingAnchorItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
+                    is JointTripAnchorItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
                     else -> item
                 }
             }
@@ -164,6 +163,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             when (item) {
                 is AnchorGroupItem -> item.replies.any { !it.isRead }
                 is GoingFishingAnchorItem -> item.replies.any { !it.isRead }
+                is JointTripAnchorItem -> item.replies.any { !it.isRead }
                 else -> false
             }
         }
@@ -200,17 +200,19 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 is GoingFishingAnchorItem -> messagesRepository.deleteAnchor(item.anchor.id)
                     .onSuccess { _messages.emit("Якорь удалён 🗑️") }
                     .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                is JointTripAnchorItem -> messagesRepository.deleteAnchor(item.anchor.id)
+                    .onSuccess { _messages.emit("Якорь удалён 🗑️") }
+                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
             }
         }
     }
 
-    fun createAnchor(type: AnchorType, contentText: String, lat: Double, lon: Double, plannedDate: Long = 0L, receiverId: String = "") {
+    fun createAnchor(type: AnchorType, contentText: String, lat: Double, lon: Double, plannedDate: Long = 0L, receiverId: String = "", jointRole: String = "", contact: String = "") {
         viewModelScope.launch {
             val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
             val userName = getCurrentUserName()
-            messagesRepository.createAnchor(userId, userName, type, contentText, lat, lon, plannedDate, receiverId)
+            messagesRepository.createAnchor(userId, userName, type, contentText, lat, lon, plannedDate, receiverId, jointRole, contact)
                 .onSuccess {
-                    // ✅ Успешный запрос "Всему сообществу" — увеличиваем локальный счётчик для типа
                     if (receiverId == "community") {
                         communityLimit.increment(type.value)
                     }
@@ -218,7 +220,6 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                     _messages.emit("Якорь создан! 🎣")
                 }
                 .onFailure { error ->
-                    // ✅ Меняем uiState, чтобы SendFishingSignalFragment разблокировался и показал тост
                     _uiState.value = MessagesUiState.Error(error.message ?: "Ошибка создания")
                 }
         }
@@ -234,7 +235,8 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         replyType: ReplyType,
         replyText: String,
         recSpotLat: Double = 0.0,
-        recSpotLon: Double = 0.0
+        recSpotLon: Double = 0.0,
+        contact: String = ""
     ) {
         viewModelScope.launch {
             val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
@@ -249,7 +251,8 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 replyType,
                 replyText,
                 recSpotLat,
-                recSpotLon
+                recSpotLon,
+                contact
             )
                 .onSuccess { loadFeed(); _messages.emit("Ответ отправлен! 🎣") }
                 .onFailure { error ->
@@ -285,11 +288,14 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         is SimpleMessageItem -> item.message.id
         is AnchorGroupItem -> item.anchor.id
         is GoingFishingAnchorItem -> item.anchor.id
+        is JointTripAnchorItem -> item.anchor.id
         is AnchorNotificationItem -> item.message.id
         is AnchorReplyNotificationItem -> item.notification.id
     }
 
-    private fun isOutgoingItem(item: FeedItem): Boolean = item is AnchorGroupItem || item is GoingFishingAnchorItem
+    private fun isOutgoingItem(item: FeedItem): Boolean =
+        item is AnchorGroupItem || item is GoingFishingAnchorItem || item is JointTripAnchorItem
+
     private fun isIncomingItem(item: FeedItem): Boolean = !isOutgoingItem(item)
     private fun getCurrentUserName(): String = UserSessionManager.getCurrentNickname(getApplication()) ?: "Рыбак"
     private fun getCurrentUserAvatar(): String = ""
