@@ -51,7 +51,7 @@ class MessagesRepository(private val context: Context) {
             plannedDate = (d["plannedDate"] as? Number)?.toLong() ?: 0L,
             createdAt = (d["createdAt"] as? Number)?.toLong() ?: 0L,
             isActive = d["isActive"] as? Boolean ?: true,
-            receiverMode = d["receiverMode"] as? String ?: ""   // ✅
+            receiverMode = d["receiverMode"] as? String ?: ""
         )
     }
 
@@ -342,8 +342,7 @@ class MessagesRepository(private val context: Context) {
                 else -> RECEIVER_MODE_FRIEND
             }
 
-            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 2 РАЗА В ДЕНЬ
-            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 2 РАЗА В ДЕНЬ
+            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 2 РАЗА В ДЕНЬ (общий для всех типов)
             if (receiverMode == RECEIVER_MODE_COMMUNITY) {
                 val startOfDay = Calendar.getInstance().apply {
                     set(Calendar.HOUR_OF_DAY, 0)
@@ -356,13 +355,13 @@ class MessagesRepository(private val context: Context) {
                     DB_ID, ANCHORS_COL_ID,
                     listOf(
                         Query.equal("userId", userId),
-                        Query.equal("type", AnchorType.GOING_FISHING.value),
+                        Query.equal("type", type.value),   // ✅ лимит по типу создаваемого якоря
                         Query.equal("receiverMode", RECEIVER_MODE_COMMUNITY),
                         Query.greaterThan("createdAt", startOfDay),
                         Query.limit(10)
                     )
                 )
-                if (todayAnchors.documents.size >= 2) {
+                if (todayAnchors.documents.size >= 7) {
                     Log.d(TAG, "⛔ Лимит запросов сообществу исчерпан (${todayAnchors.documents.size})")
                     return@withContext Result.failure(IllegalStateException(ERROR_LIMIT_EXCEEDED))
                 }
@@ -438,7 +437,7 @@ class MessagesRepository(private val context: Context) {
      * Bounding box + Haversine.
      */
     private suspend fun findCommunityRecipients(lat: Double, lon: Double, excludeUserId: String): List<String> {
-        val radiusKm = 200.0
+        val radiusKm = 500.0
         val latDelta = radiusKm / 111.0
         val lonDelta = radiusKm / (111.0 * kotlin.math.cos(Math.toRadians(lat)).coerceAtLeast(0.01))
 

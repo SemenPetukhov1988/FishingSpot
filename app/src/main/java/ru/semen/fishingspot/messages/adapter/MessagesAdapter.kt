@@ -258,44 +258,49 @@ class MessagesAdapter(
         fun bind(item: AnchorGroupItem) {
             val anchor = item.anchor
 
-            if (anchor.type == AnchorType.ON_FISHING) {
-                binding.tvAnchorType.visibility = View.VISIBLE
-                binding.tvAnchorType.text = "Приглашение на рыбалку"
+            // ✅ Заголовок + текст сообщения — для ON_FISHING и REQUEST_SPOT
+            when (anchor.type) {
+                AnchorType.ON_FISHING -> {
+                    binding.tvAnchorType.visibility = View.VISIBLE
+                    binding.tvAnchorType.text = "Приглашение на рыбалку"
+                    binding.tvAnchorText.visibility = View.GONE
 
-                binding.tvAnchorText.visibility = View.GONE
+                    val extra = anchor.contentText?.trim().orEmpty()
+                    if (extra.isNotEmpty()) {
+                        binding.tvAnchorMessage.visibility = View.VISIBLE
+                        binding.tvAnchorMessage.text = "💬 «$extra»"
+                    } else {
+                        binding.tvAnchorMessage.visibility = View.GONE
+                    }
 
-                val extra = anchor.contentText?.trim().orEmpty()
-                if (extra.isNotEmpty()) {
-                    binding.tvAnchorMessage.visibility = View.VISIBLE
-                    binding.tvAnchorMessage.text = "💬 «$extra»"
-                } else {
-                    binding.tvAnchorMessage.visibility = View.GONE
+                    binding.ivAnchorIcon.setImageResource(R.drawable._20cc2113790b39148d11ad4e406f375)
+                    binding.ivAnchorIcon.clearColorFilter()
                 }
+                AnchorType.REQUEST_SPOT -> {
+                    binding.tvAnchorType.visibility = View.VISIBLE
+                    binding.tvAnchorType.text = "Запрос места для рыбалки"
+                    binding.tvAnchorText.visibility = View.GONE
 
-                binding.ivAnchorIcon.setImageResource(R.drawable._20cc2113790b39148d11ad4e406f375)
-                binding.ivAnchorIcon.clearColorFilter()
-            } else {
-                binding.tvAnchorType.visibility = View.GONE
-                binding.tvAnchorMessage.visibility = View.GONE
-                binding.tvAnchorText.visibility = View.VISIBLE
-                binding.tvAnchorText.text = anchor.contentText.ifEmpty { "Без описания" }
+                    val extra = anchor.contentText?.trim().orEmpty()
+                    if (extra.isNotEmpty()) {
+                        binding.tvAnchorMessage.visibility = View.VISIBLE
+                        binding.tvAnchorMessage.text = "💬 «$extra»"
+                    } else {
+                        binding.tvAnchorMessage.visibility = View.GONE
+                    }
+
+                    binding.ivAnchorIcon.setImageResource(R.drawable._ef67f658e193449e07defb140414f9f)
+                    binding.ivAnchorIcon.clearColorFilter()
+                }
+                else -> {
+                    binding.tvAnchorType.visibility = View.GONE
+                    binding.tvAnchorMessage.visibility = View.GONE
+                    binding.tvAnchorText.visibility = View.VISIBLE
+                    binding.tvAnchorText.text = anchor.contentText.ifEmpty { "Без описания" }
+                }
             }
 
             binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
-
-            when (anchor.type) {
-                AnchorType.ON_FISHING -> {
-                    // иконка уже поставлена выше
-                }
-                AnchorType.REQUEST_SPOT -> {
-                    binding.ivAnchorIcon.setImageResource(android.R.drawable.ic_menu_myplaces)
-                    binding.ivAnchorIcon.setColorFilter(Color.parseColor("#2688EB"))
-                }
-                else -> {
-                    binding.ivAnchorIcon.setImageResource(android.R.drawable.ic_menu_compass)
-                    binding.ivAnchorIcon.setColorFilter(Color.parseColor("#2688EB"))
-                }
-            }
 
             binding.containerReplies.removeAllViews()
             binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
@@ -407,7 +412,6 @@ class MessagesAdapter(
                         .format(Date(anchor.plannedDate)) + " года"
                     binding.tvSenderName.text = "${msg.senderName} собирается на рыбалку $dateStr — нужна актуальная информация о месте"
 
-                    // ✅ Текст автора (эмодзи + кавычки), как у ON_FISHING
                     val extra = anchor.contentText?.trim().orEmpty()
                     if (extra.isNotEmpty()) {
                         binding.tvMessageText.visibility = View.VISIBLE
@@ -425,7 +429,17 @@ class MessagesAdapter(
                     }
                 }
                 AnchorType.REQUEST_SPOT -> {
-                    binding.tvSenderName.text = "${msg.senderName} просит дать точку для рыбалки 🎣"
+                    binding.tvSenderName.text = "${msg.senderName} ищет место для рыбалки — нужна рекомендация"
+
+                    // ✅ Текст автора (эмодзи + кавычки)
+                    val extra = anchor.contentText?.trim().orEmpty()
+                    if (extra.isNotEmpty()) {
+                        binding.tvMessageText.visibility = View.VISIBLE
+                        binding.tvMessageText.text = "💬 «$extra»"
+                    } else {
+                        binding.tvMessageText.visibility = View.GONE
+                    }
+
                     binding.btnShowOnMap.visibility = View.GONE
                     binding.btnWishGoodFishing.visibility = View.VISIBLE
                     binding.btnWishGoodFishing.text = "Отправить рекомендацию"
@@ -445,10 +459,6 @@ class MessagesAdapter(
             }
         }
 
-        /**
-         * ✅ Локальная защита от повторного ответа на приглашение ON_FISHING.
-         * Если anchorId уже в answeredFishingAnchors — показываем тост и не вызываем колбэк.
-         */
         private fun handleFishingReply(
             binding: ItemOnFishingSignalBinding,
             anchorId: String,

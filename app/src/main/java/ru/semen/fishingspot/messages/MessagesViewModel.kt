@@ -30,7 +30,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     private val messagesRepository = MessagesRepository(application.applicationContext)
     private val friendsRepository = FriendsRepository(application.applicationContext)
 
-    // ✅ Локальный лимит запросов "Всему сообществу" (2 в день, SharedPreferences)
+    // ✅ Локальный лимит запросов "Всему сообществу" (2 в день, SharedPreferences, отдельно по типу)
     private val communityLimit = CommunityLimitStorage(application.applicationContext)
 
     private val _uiState = MutableStateFlow<MessagesUiState>(MessagesUiState.Loading)
@@ -54,8 +54,8 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
     fun switchTab(tab: TabType) { _currentTab.value = tab }
 
-    /** ✅ Можно ли отправить ещё один запрос "Всему сообществу" (лимит 2/день, локально). */
-    fun canSendCommunity(): Boolean = communityLimit.canSend()
+    /** ✅ Можно ли отправить ещё один запрос "Всему сообществу" для конкретного типа (лимит 2/день, локально). */
+    fun canSendCommunity(type: AnchorType): Boolean = communityLimit.canSend(type.value)
 
     fun loadFeed() {
         if (isLoading) return
@@ -210,9 +210,9 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             val userName = getCurrentUserName()
             messagesRepository.createAnchor(userId, userName, type, contentText, lat, lon, plannedDate, receiverId)
                 .onSuccess {
-                    // ✅ Успешный запрос "Всему сообществу" — увеличиваем локальный счётчик
+                    // ✅ Успешный запрос "Всему сообществу" — увеличиваем локальный счётчик для типа
                     if (receiverId == "community") {
-                        communityLimit.increment()
+                        communityLimit.increment(type.value)
                     }
                     loadFeed()
                     _messages.emit("Якорь создан! 🎣")

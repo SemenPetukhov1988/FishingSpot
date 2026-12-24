@@ -6,7 +6,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * ✅ Локальный лимит запросов "Всему сообществу" — 2 раза в день.
+ * ✅ Локальный лимит запросов "Всему сообществу" — 2 раза в день, ОТДЕЛЬНО для каждого типа якоря.
  * Одно устройство = один пользователь, поэтому SharedPreferences достаточно.
  */
 class CommunityLimitStorage(context: Context) {
@@ -17,32 +17,36 @@ class CommunityLimitStorage(context: Context) {
     companion object {
         private const val KEY_DATE = "date"
         private const val KEY_COUNT = "count"
-        const val DAILY_LIMIT = 2
+        const val DAILY_LIMIT = 7
         private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     }
 
     private fun today(): String = dateFormat.format(Date())
 
-    /** Сбросить счётчик, если наступил новый день. Возвращает актуальный count. */
-    private fun actualize(): Int {
-        val savedDate = prefs.getString(KEY_DATE, null)
+    private fun dateKey(type: String): String = "${type}_$KEY_DATE"
+    private fun countKey(type: String): String = "${type}_$KEY_COUNT"
+
+    /** Сбросить счётчик, если наступил новый день. Возвращает актуальный count для типа. */
+    private fun actualize(type: String): Int {
+        val savedDate = prefs.getString(dateKey(type), null)
         val today = today()
         if (savedDate != today) {
-            prefs.edit().putString(KEY_DATE, today).putInt(KEY_COUNT, 0).apply()
+            prefs.edit().putString(dateKey(type), today).putInt(countKey(type), 0).apply()
             return 0
         }
-        return prefs.getInt(KEY_COUNT, 0)
+        return prefs.getInt(countKey(type), 0)
     }
 
-    /** Можно ли отправить ещё один запрос сообществу. */
-    fun canSend(): Boolean = actualize() < DAILY_LIMIT
+    /** Можно ли отправить ещё один запрос сообществу для типа. */
+    fun canSend(type: String): Boolean = actualize(type) < DAILY_LIMIT
 
-    /** Сколько осталось на сегодня. */
-    fun remaining(): Int = (DAILY_LIMIT - actualize()).coerceAtLeast(0)
+    /** Сколько осталось на сегодня для типа. */
+    fun remaining(type: String): Int = (DAILY_LIMIT - actualize(type)).coerceAtLeast(0)
 
-    /** Увеличить счётчик (вызывать при успешном создании якоря). */
-    fun increment() {
-        val current = actualize()
-        prefs.edit().putString(KEY_DATE, today()).putInt(KEY_COUNT, current + 1).apply()
+    /** Увеличить счётчик для типа (вызывать при успешном создании якоря). */
+    fun increment(type: String) {
+        val current = actualize(type)
+        if (current >= DAILY_LIMIT) return
+        prefs.edit().putString(dateKey(type), today()).putInt(countKey(type), current + 1).apply()
     }
 }

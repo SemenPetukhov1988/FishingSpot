@@ -81,11 +81,13 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
         }
 
         // ✅ Кнопка "Всему сообществу" — только для GOING_FISHING
-        if (anchorType == AnchorType.GOING_FISHING) {
+        // ✅ Кнопка "Всему сообществу" — для GOING_FISHING и REQUEST_SPOT
+        // ✅ Кнопка "Всему сообществу" — для GOING_FISHING и REQUEST_SPOT
+        // ✅ Кнопка "Всему сообществу" — для GOING_FISHING и REQUEST_SPOT
+        if (anchorType == AnchorType.GOING_FISHING || anchorType == AnchorType.REQUEST_SPOT) {
             binding.btnCommunity.visibility = View.VISIBLE
             binding.btnCommunity.setOnClickListener {
-                // ✅ Локальная проверка лимита (2 в день) — тост прямо здесь, до перехода на карту
-                if (!messagesViewModel.canSendCommunity()) {
+                if (!messagesViewModel.canSendCommunity(anchorType)) {
                     Toast.makeText(
                         requireContext(),
                         "Лимит запросов на сегодня исчерпан (2 в день)",
@@ -93,7 +95,6 @@ class RecipientSelectionBottomSheet : BottomSheetDialogFragment() {
                     ).show()
                     return@setOnClickListener
                 }
-                // ✅ Проверка сети перед переходом
                 checkNetworkAndProceed {
                     handleFriendSelected("community", anchorType)
                 }

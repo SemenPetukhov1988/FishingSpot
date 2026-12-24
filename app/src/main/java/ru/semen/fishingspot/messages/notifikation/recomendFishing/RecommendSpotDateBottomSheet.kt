@@ -1,11 +1,16 @@
 package ru.semen.fishingspot.messages.notifikation
 
+import android.Manifest
 import android.app.Dialog
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -84,24 +89,51 @@ class RecommendSpotDateBottomSheet : BottomSheetDialogFragment() {
             val receiverId = arguments?.getString(ARG_RECEIVER_ID) ?: return@setOnClickListener
             val dateMillis = calendar.timeInMillis
 
-            val baseText = "Направлен запрос друзьям порекомендовать место для рыбалки"
-            val contentText = if (comment.isNotEmpty()) {
-                "$baseText\n\n💬 \"$comment\""
-            } else {
-                baseText
+            // ✅ Карта НЕ нужна — сразу создаём якорь (спрашиваем место)
+            val contentText = comment
+
+            // ✅ Для "всему сообществу" — радиус от текущей геолокации
+            var lat = 0.0
+            var lon = 0.0
+            if (receiverId == "community") {
+                val loc = getLastKnownLocation()
+                if (loc != null) {
+                    lat = loc.first
+                    lon = loc.second
+                }
             }
 
             messagesViewModel.createAnchor(
                 type = AnchorType.REQUEST_SPOT,
                 contentText = contentText,
-                lat = 0.0,
-                lon = 0.0,
+                lat = lat,
+                lon = lon,
                 plannedDate = dateMillis,
                 receiverId = receiverId
             )
 
             Toast.makeText(requireContext(), "Запрос отправлен! 🎣", Toast.LENGTH_SHORT).show()
             dismiss()
+        }
+    }
+
+    /** ✅ Последняя известная геолокация (для радиуса при "всему сообществу"). */
+    private fun getLastKnownLocation(): Pair<Double, Double>? {
+        val permission = Manifest.permission.ACCESS_FINE_LOCATION
+        if (ContextCompat.checkSelfPermission(requireContext(), permission) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        return try {
+            val lm = requireContext().getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val providers = lm.getProviders(true)
+            var best: android.location.Location? = null
+            for (provider in providers) {
+                val loc = lm.getLastKnownLocation(provider) ?: continue
+                if (best == null || loc.accuracy < best.accuracy) best = loc
+            }
+            best?.let { it.latitude to it.longitude }
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -118,7 +150,6 @@ class RecommendSpotDateBottomSheet : BottomSheetDialogFragment() {
 
             val behavior = BottomSheetBehavior.from(sheet)
 
-            // Высота шторки: 85% экрана (было 2/3) — чтобы календарь и поле влезали целиком
             val initialHeight = (resources.displayMetrics.heightPixels * 85 / 100).toInt()
             sheet.layoutParams.height = initialHeight
             sheet.requestLayout()
