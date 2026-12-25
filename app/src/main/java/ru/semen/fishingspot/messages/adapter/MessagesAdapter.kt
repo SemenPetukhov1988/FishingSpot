@@ -51,8 +51,8 @@ class MessagesAdapter(
     private val onShowDraftOnMap: ((draftId: String) -> Unit)? = null,
     private val onReplyAuthorClick: ((senderId: String) -> Unit)? = null,
     private val onJoinFishingClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
-    // ✅ НОВЫЙ КОЛБЭК: отклик на совместный выезд (JOIN/TAKE) → диалог с контактом
-    private val onJointTripReplyClick: ((anchorId: String, anchorOwnerId: String, replyType: ReplyType) -> Unit)? = null
+    private val onJointTripReplyClick: ((anchorId: String, anchorOwnerId: String, replyType: ReplyType) -> Unit)? = null,
+    private val onReplyToReplyClick: ((anchorId: String, anchorOwnerId: String, parentReplyId: String) -> Unit)? = null
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -63,7 +63,7 @@ class MessagesAdapter(
         const val VIEW_TYPE_ANCHOR_NOTIFICATION = 4
         const val VIEW_TYPE_GOING_FISHING_ANCHOR = 5
         const val VIEW_TYPE_COMMENT_NOTIFICATION = 6
-        const val VIEW_TYPE_JOINT_TRIP_ANCHOR = 7   // ✅ НОВЫЙ
+        const val VIEW_TYPE_JOINT_TRIP_ANCHOR = 7
     }
 
     private val answeredFishingAnchors: MutableSet<String> = mutableSetOf()
@@ -218,6 +218,11 @@ class MessagesAdapter(
                             onShowDraftOnMap?.invoke(draftId)
                         }
                     }
+                }
+                // ✅ НОВОЕ: ответ на ваш ответ (тред)
+                MessageTypeV2.REPLY_TO_ANCHOR_REPLY -> {
+                    binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
+                    binding.tvMessageAction.text = msg.contentText ?: "ответил на ваш ответ"
                 }
                 else -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
@@ -378,7 +383,7 @@ class MessagesAdapter(
                 binding.tvAnchorMessage.visibility = View.GONE
             }
 
-            binding.ivAnchorIcon.setImageResource(R.drawable.a19ffde66e841bc056c05a05d0f5bd63)
+            binding.ivAnchorIcon.setImageResource(R.drawable.trirfinal)
             binding.ivAnchorIcon.clearColorFilter()
 
             binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
@@ -407,6 +412,7 @@ class MessagesAdapter(
             binding.btnShowOnMap.visibility = View.GONE
             binding.btnWishGoodFishing.visibility = View.GONE
             binding.btnDeclineFishing.visibility = View.GONE
+            binding.tvReplyAction.visibility = View.GONE
 
             binding.ivSenderAvatar.loadUserAvatar(msg.senderAvatarUrl, msg.senderId)
 
@@ -414,6 +420,8 @@ class MessagesAdapter(
                 alpha = 1f
                 visibility = if (msg.isRead) View.GONE else View.VISIBLE
             }
+
+            val hasThread = item.replies.isNotEmpty()
 
             when (anchor.type) {
                 AnchorType.ON_FISHING -> {
@@ -428,28 +436,30 @@ class MessagesAdapter(
                         binding.tvMessageText.visibility = View.GONE
                     }
 
-                    binding.btnShowOnMap.visibility = View.VISIBLE
-                    binding.btnShowOnMap.text = "На карте"
-                    binding.btnShowOnMap.setOnClickListener {
-                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                        onShowMapClick?.invoke(item)
-                    }
-
-                    binding.btnDeclineFishing.visibility = View.VISIBLE
-                    binding.btnDeclineFishing.text = "Не смогу"
-                    binding.btnDeclineFishing.setOnClickListener {
-                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                        handleFishingReply(binding, msg.anchorId, anchor.userId) {
-                            onWishGoodFishingClick?.invoke(msg.anchorId, anchor.userId)
+                    if (!hasThread) {
+                        binding.btnShowOnMap.visibility = View.VISIBLE
+                        binding.btnShowOnMap.text = "На карте"
+                        binding.btnShowOnMap.setOnClickListener {
+                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                            onShowMapClick?.invoke(item)
                         }
-                    }
 
-                    binding.btnWishGoodFishing.visibility = View.VISIBLE
-                    binding.btnWishGoodFishing.text = "Приеду"
-                    binding.btnWishGoodFishing.setOnClickListener {
-                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                        handleFishingReply(binding, msg.anchorId, anchor.userId) {
-                            onJoinFishingClick?.invoke(msg.anchorId, anchor.userId)
+                        binding.btnDeclineFishing.visibility = View.VISIBLE
+                        binding.btnDeclineFishing.text = "Не смогу"
+                        binding.btnDeclineFishing.setOnClickListener {
+                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                            handleFishingReply(binding, msg.anchorId, anchor.userId) {
+                                onWishGoodFishingClick?.invoke(msg.anchorId, anchor.userId)
+                            }
+                        }
+
+                        binding.btnWishGoodFishing.visibility = View.VISIBLE
+                        binding.btnWishGoodFishing.text = "Приеду"
+                        binding.btnWishGoodFishing.setOnClickListener {
+                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                            handleFishingReply(binding, msg.anchorId, anchor.userId) {
+                                onJoinFishingClick?.invoke(msg.anchorId, anchor.userId)
+                            }
                         }
                     }
                 }
@@ -466,12 +476,14 @@ class MessagesAdapter(
                         binding.tvMessageText.visibility = View.GONE
                     }
 
-                    binding.btnShowOnMap.visibility = View.GONE
-                    binding.btnWishGoodFishing.visibility = View.VISIBLE
-                    binding.btnWishGoodFishing.text = "Посмотреть на карте и ответить"
-                    binding.btnWishGoodFishing.setOnClickListener {
-                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                        onReplyToGoingFishingClick?.invoke(anchor.lat, anchor.lon, msg.anchorId, msg.senderId)
+                    if (!hasThread) {
+                        binding.btnShowOnMap.visibility = View.GONE
+                        binding.btnWishGoodFishing.visibility = View.VISIBLE
+                        binding.btnWishGoodFishing.text = "Посмотреть на карте и ответить"
+                        binding.btnWishGoodFishing.setOnClickListener {
+                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                            onReplyToGoingFishingClick?.invoke(anchor.lat, anchor.lon, msg.anchorId, msg.senderId)
+                        }
                     }
                 }
                 AnchorType.REQUEST_SPOT -> {
@@ -485,12 +497,14 @@ class MessagesAdapter(
                         binding.tvMessageText.visibility = View.GONE
                     }
 
-                    binding.btnShowOnMap.visibility = View.GONE
-                    binding.btnWishGoodFishing.visibility = View.VISIBLE
-                    binding.btnWishGoodFishing.text = "Отправить рекомендацию"
-                    binding.btnWishGoodFishing.setOnClickListener {
-                        if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                        onRecommendSpotClick?.invoke(msg.anchorId, anchor.userId)
+                    if (!hasThread) {
+                        binding.btnShowOnMap.visibility = View.GONE
+                        binding.btnWishGoodFishing.visibility = View.VISIBLE
+                        binding.btnWishGoodFishing.text = "Отправить рекомендацию"
+                        binding.btnWishGoodFishing.setOnClickListener {
+                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                            onRecommendSpotClick?.invoke(msg.anchorId, anchor.userId)
+                        }
                     }
                 }
                 AnchorType.JOINT_TRIP -> {
@@ -503,7 +517,6 @@ class MessagesAdapter(
                         .format(Date(anchor.plannedDate)) + " года"
                     binding.tvSenderName.text = "${msg.senderName} $roleText на рыбалку $dateStr"
 
-                    // ✅ Текст автора + контакт (из уведомления) — вариант A
                     val extra = anchor.contentText?.trim().orEmpty()
                     val contactLine = msg.contentText?.trim().orEmpty()
                     if (extra.isNotEmpty() || contactLine.isNotEmpty()) {
@@ -517,24 +530,42 @@ class MessagesAdapter(
                         binding.tvMessageText.visibility = View.GONE
                     }
 
-                    binding.btnShowOnMap.visibility = View.GONE
-                    binding.btnDeclineFishing.visibility = View.GONE
-                    binding.btnWishGoodFishing.visibility = View.VISIBLE
+                    if (!hasThread) {
+                        binding.btnShowOnMap.visibility = View.GONE
+                        binding.btnDeclineFishing.visibility = View.GONE
+                        binding.btnWishGoodFishing.visibility = View.VISIBLE
 
-                    if (anchor.jointRole == "take") {
-                        binding.btnWishGoodFishing.text = "Я с тобой"
-                        binding.btnWishGoodFishing.setOnClickListener {
-                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                            onJointTripReplyClick?.invoke(msg.anchorId, anchor.userId, ReplyType.JOIN)
-                        }
-                    } else {
-                        binding.btnWishGoodFishing.text = "Готов взять"
-                        binding.btnWishGoodFishing.setOnClickListener {
-                            if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                            onJointTripReplyClick?.invoke(msg.anchorId, anchor.userId, ReplyType.TAKE)
+                        if (anchor.jointRole == "take") {
+                            binding.btnWishGoodFishing.text = "Я с тобой"
+                            binding.btnWishGoodFishing.setOnClickListener {
+                                if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                                onJointTripReplyClick?.invoke(msg.anchorId, anchor.userId, ReplyType.JOIN)
+                            }
+                        } else {
+                            binding.btnWishGoodFishing.text = "Готов взять"
+                            binding.btnWishGoodFishing.setOnClickListener {
+                                if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+                                onJointTripReplyClick?.invoke(msg.anchorId, anchor.userId, ReplyType.TAKE)
+                            }
                         }
                     }
                 }
+            }
+
+            // ✅ «Ответить» у головного — для ВСЕХ типов, когда треда нет
+//            if (!hasThread) {
+//                binding.tvReplyAction.visibility = View.VISIBLE
+//                binding.tvReplyAction.setOnClickListener {
+//                    if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
+//                    onReplyToReplyClick?.invoke(msg.anchorId, anchor.userId, "")
+//                }
+//            }
+
+            // ✅ Тред (переписка) под головным
+            binding.containerReplies.removeAllViews()
+            binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
+            item.replies.forEach { reply ->
+                binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
             }
 
             binding.root.setOnClickListener {
@@ -661,8 +692,16 @@ class MessagesAdapter(
                         onShowRecommendationMapClick?.invoke(reply.recSpotLat, reply.recSpotLon, reply.senderName)
                     }
 
+                    findViewById<TextView>(R.id.btnReply).setOnClickListener {
+                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
+                    }
+
                     val unreadDot = findViewById<View>(R.id.viewReplyUnreadIndicator)
                     unreadDot?.visibility = if (reply.isRead) View.GONE else View.VISIBLE
+
+                    setOnClickListener {
+                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
+                    }
                 }
         } else {
             LayoutInflater.from(parent.context)
@@ -676,6 +715,15 @@ class MessagesAdapter(
                             onReplyAuthorClick?.invoke(reply.senderId)
                         }
                     }
+
+                    if (reply.parentReplyId.isNotEmpty()) {
+                        val params = tvText.layoutParams as? ViewGroup.MarginLayoutParams
+                        if (params != null) {
+                            params.marginStart = (24 * parent.resources.displayMetrics.density).toInt()
+                            tvText.layoutParams = params
+                        }
+                    }
+
                     tvText.text = when (reply.type) {
                         ReplyType.JOIN -> if (reply.contact.isNotBlank())
                             "${reply.senderName} с тобой 💪 (контакт: ${reply.contact})"
@@ -685,12 +733,21 @@ class MessagesAdapter(
                         else "${reply.senderName} готов взять 🚗"
                         ReplyType.WISH -> "${reply.senderName} не сможет приехать 😔"
                         ReplyType.ADVICE -> "${reply.senderName}: \"${reply.replyText}\""
+                        ReplyType.QUESTION -> "❓ ${reply.senderName}: \"${reply.replyText}\""
                         else -> "${reply.senderName}: ${reply.replyText}"
                     }
                     tvTime.text = getTimeAgo(reply.createdAt)
 
+                    findViewById<TextView>(R.id.btnReply).setOnClickListener {
+                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
+                    }
+
                     val unreadDot = findViewById<View>(R.id.viewReplyUnreadIndicator)
                     unreadDot?.visibility = if (reply.isRead) View.GONE else View.VISIBLE
+
+                    setOnClickListener {
+                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
+                    }
                 }
         }
     }

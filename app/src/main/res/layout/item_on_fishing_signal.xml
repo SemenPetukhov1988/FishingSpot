@@ -76,6 +76,23 @@
                 android:textStyle="bold"
                 android:textColor="#818C99"
                 android:layout_marginTop="2dp"/>
+
+            <!-- ✅ «Ответить» (начало треда) — только для GOING_FISHING, когда треда нет -->
+            <TextView
+                android:id="@+id/tvReplyAction"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="Ответить"
+                android:textSize="11sp"
+                android:textColor="#0288D1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
@@ -150,6 +167,16 @@
             app:backgroundTint="#0077FF" />
 
     </LinearLayout>
+
+    <!-- ✅ ТРЕД (ответы под сообщением) -->
+    <LinearLayout
+        android:id="@+id/containerReplies"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="0dp"
+        android:layout_marginBottom="8dp"
+        android:orientation="vertical"
+        android:visibility="gone" />
 
     <View
         android:layout_width="match_parent"

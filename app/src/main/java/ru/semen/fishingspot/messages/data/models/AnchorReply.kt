@@ -15,5 +15,6 @@ data class AnchorReply(
     val recSpotLon: Double = 0.0,
     val createdAt: Long = 0L,           // Время ответа (мс)
     val isRead: Boolean = false,        // ✅ Прочитан ли ответ автором якоря
-    val contact: String = ""            // ✅ НОВЫЙ: способ связаться (номер/ник)
+    val contact: String = "",           // ✅ Способ связаться (номер/ник)
+    val parentReplyId: String = ""      // ✅ НОВЫЙ: id родительского ответа (для вложенности, "" — корневой)
 )

@@ -91,17 +91,30 @@ class MessagesRepository(private val context: Context) {
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")
 
+            // ✅ ID якорей, для которых надо грузить ответы (мои + чужие из уведомлений)
+            val friendAnchorIds = userMessages
+                .filter { it.anchorId.isNotEmpty() && it.anchorId !in myAnchorIds }
+                .filter { it.type in setOf(
+                    MessageTypeV2.ANCHOR_ON_FISHING,
+                    MessageTypeV2.ANCHOR_GOING_FISHING,
+                    MessageTypeV2.ANCHOR_JOINT_TRIP,
+                    MessageTypeV2.SPOT_REQUEST
+                ) }
+                .map { it.anchorId }.distinct()
+
+            val allAnchorIds = (myAnchorIds + friendAnchorIds).distinct()
+
             val repliesByAnchor = mutableMapOf<String, List<AnchorReply>>()
-            if (myAnchorIds.isNotEmpty()) {
+            if (allAnchorIds.isNotEmpty()) {
                 val repliesResp = AppwriteManager.databases.listDocuments(
                     DB_ID, REPLIES_COL_ID,
                     listOf(
-                        Query.equal("anchorId", myAnchorIds),
+                        Query.equal("anchorId", allAnchorIds),
                         Query.orderAsc("createdAt"),
                         Query.limit(200)
                     )
                 )
-                Log.d(TAG, "📥 Ответов на мои якоря: ${repliesResp.documents.size}")
+                Log.d(TAG, "📥 Ответов на якоря: ${repliesResp.documents.size}")
                 repliesResp.documents.groupBy { it.data["anchorId"] as? String ?: "" }.forEach { (aid, docs) ->
                     repliesByAnchor[aid] = docs.map { rDoc ->
                         val rd = rDoc.data
@@ -118,16 +131,12 @@ class MessagesRepository(private val context: Context) {
                             recSpotLon = (rd["recSpotLon"] as? Number)?.toDouble() ?: 0.0,
                             createdAt = (rd["createdAt"] as? Number)?.toLong() ?: 0L,
                             isRead = rd["isRead"] as? Boolean ?: false,
-                            contact = rd["contact"] as? String ?: ""
+                            contact = rd["contact"] as? String ?: "",
+                            parentReplyId = rd["parentReplyId"] as? String ?: ""
                         )
                     }
                 }
             }
-
-            val friendAnchorIds = userMessages
-                .filter { it.anchorId.isNotEmpty() && it.anchorId !in myAnchorIds }
-                .filter { it.type in setOf(MessageTypeV2.ANCHOR_ON_FISHING, MessageTypeV2.ANCHOR_GOING_FISHING, MessageTypeV2.ANCHOR_JOINT_TRIP, MessageTypeV2.SPOT_REQUEST) }
-                .map { it.anchorId }.distinct()
 
             val friendAnchorsMap = mutableMapOf<String, Anchor>()
             if (friendAnchorIds.isNotEmpty()) {
@@ -162,7 +171,8 @@ class MessagesRepository(private val context: Context) {
                     MessageTypeV2.SPOT_REQUEST -> {
                         val friendAnchor = friendAnchorsMap[msg.anchorId]
                         if (friendAnchor != null) {
-                            feedItems.add(AnchorNotificationItem(message = msg, anchor = friendAnchor))
+                            val replies = repliesByAnchor[msg.anchorId] ?: emptyList()
+                            feedItems.add(AnchorNotificationItem(message = msg, anchor = friendAnchor, replies = replies))
                         } else {
                             feedItems.add(SimpleMessageItem(message = msg))
                         }
@@ -332,17 +342,14 @@ class MessagesRepository(private val context: Context) {
         contact: String = ""
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // ✅ senderAvatarUrl non-null (String)
             val senderAvatarUrl = ProfileCache.getAvatar(userId) ?: ""
 
-            // ✅ Определяем режим получателя
             val receiverMode = when (receiverId) {
                 "community" -> RECEIVER_MODE_COMMUNITY
                 "all" -> RECEIVER_MODE_ALL_FRIENDS
                 else -> RECEIVER_MODE_FRIEND
             }
 
-            // ✅ ЛИМИТ ДЛЯ "ВСЕМУ СООБЩЕСТВУ" — 7 РАЗ В ДЕНЬ (по типу)
             if (receiverMode == RECEIVER_MODE_COMMUNITY) {
                 val startOfDay = Calendar.getInstance().apply {
                     set(Calendar.HOUR_OF_DAY, 0)
@@ -407,7 +414,6 @@ class MessagesRepository(private val context: Context) {
                 AnchorType.JOINT_TRIP -> MessageTypeV2.ANCHOR_JOINT_TRIP
             }
 
-            // ✅ Для JOINT_TRIP — контакт автора в contentText уведомления (роль уже в заголовке)
             val notifContentText: String? = if (type == AnchorType.JOINT_TRIP) {
                 "Для связи: $contact"
             } else null
@@ -443,9 +449,6 @@ class MessagesRepository(private val context: Context) {
         }
     }
 
-    /**
-     * ✅ Авторы точек в радиусе 500 км от (lat, lon), кроме userId.
-     */
     private suspend fun findCommunityRecipients(lat: Double, lon: Double, excludeUserId: String): List<String> {
         val radiusKm = 500.0
         val latDelta = radiusKm / 111.0
@@ -507,10 +510,11 @@ class MessagesRepository(private val context: Context) {
         replyText: String,
         recSpotLat: Double = 0.0,
         recSpotLon: Double = 0.0,
-        contact: String = ""
+        contact: String = "",
+        parentReplyId: String = ""   // ✅ НОВЫЙ: id родительского ответа (для треда)
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            Log.d("REPLY_DEBUG", "📥 [sendReply] Получен anchorOwnerId: '$anchorOwnerId' для якоря: '$anchorId'")
+            Log.d("REPLY_DEBUG", "📥 [sendReply] anchorId='$anchorId', anchorOwnerId='$anchorOwnerId', parentReplyId='$parentReplyId'")
 
             if (anchorOwnerId.isEmpty()) {
                 Log.e("REPLY_DEBUG", "❌ ВНИМАНИЕ: anchorOwnerId ПУСТОЙ! Значит, он не дошел из UI.")
@@ -536,8 +540,9 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
+            val replyDocId = io.appwrite.ID.unique()
             AppwriteManager.databases.createDocument(
-                DB_ID, REPLIES_COL_ID, io.appwrite.ID.unique(),
+                DB_ID, REPLIES_COL_ID, replyDocId,
                 mapOf(
                     "anchorId" to anchorId,
                     "anchorOwnerId" to anchorOwnerId,
@@ -550,10 +555,40 @@ class MessagesRepository(private val context: Context) {
                     "recSpotLon" to recSpotLon,
                     "createdAt" to System.currentTimeMillis(),
                     "isRead" to false,
-                    "contact" to contact
+                    "contact" to contact,
+                    "parentReplyId" to parentReplyId
                 )
             )
-            Log.d(TAG, "✅ Ответ создан (автор якоря: $anchorOwnerId)")
+            Log.d(TAG, "✅ Ответ создан: $replyDocId (parentReplyId='$parentReplyId')")
+
+            // ✅ УВЕДОМЛЕНИЕ АВТОРУ ОТВЕТА (при ответе на ответ — parentReplyId не пусто)
+            if (parentReplyId.isNotEmpty()) {
+                try {
+                    val parentDoc = AppwriteManager.databases.getDocument(DB_ID, REPLIES_COL_ID, parentReplyId)
+                    val parentSenderId = parentDoc.data["senderId"] as? String ?: ""
+                    if (parentSenderId.isNotEmpty() && parentSenderId != userId) {
+                        val notifText = "$userName ответил на ваш ответ: $replyText"
+                        AppwriteManager.databases.createDocument(
+                            DB_ID, MESSAGES_COL_ID, io.appwrite.ID.unique(),
+                            mapOf(
+                                "senderId" to userId,
+                                "senderName" to userName,
+                                "senderAvatarUrl" to userAvatar,
+                                "recipientId" to parentSenderId,
+                                "type" to MessageTypeV2.REPLY_TO_ANCHOR_REPLY.value,
+                                "anchorId" to anchorId,
+                                "isRead" to false,
+                                "createdAt" to System.currentTimeMillis(),
+                                "contentText" to notifText
+                            )
+                        )
+                        Log.d(TAG, "✅ Уведомление REPLY_TO_ANCHOR_REPLY отправлено: $parentSenderId")
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "⚠️ Не удалось отправить уведомление автору ответа: ${e.message}")
+                }
+            }
+
             Result.success(Unit)
         } catch (e: Exception) {
             logError("sendReply", e)

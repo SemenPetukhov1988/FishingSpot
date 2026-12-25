@@ -137,6 +137,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                     is AnchorGroupItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
                     is GoingFishingAnchorItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
                     is JointTripAnchorItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
+                    is AnchorNotificationItem -> if (item.anchor.id == anchorId) item.copy(replies = item.replies.map { it.copy(isRead = true) }) else item
                     else -> item
                 }
             }
@@ -153,7 +154,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         _unreadIncomingCount.value = items.count { item ->
             when (item) {
                 is SimpleMessageItem -> !item.message.isRead
-                is AnchorNotificationItem -> !item.message.isRead
+                is AnchorNotificationItem -> !item.message.isRead || item.replies.any { !it.isRead }
                 is AnchorReplyNotificationItem -> !item.notification.isRead
                 else -> false
             }
@@ -236,7 +237,8 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         replyText: String,
         recSpotLat: Double = 0.0,
         recSpotLon: Double = 0.0,
-        contact: String = ""
+        contact: String = "",
+        parentReplyId: String = ""
     ) {
         viewModelScope.launch {
             val userId = UserSessionManager.getCurrentUserId(getApplication()) ?: return@launch
@@ -252,7 +254,8 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 replyText,
                 recSpotLat,
                 recSpotLon,
-                contact
+                contact,
+                parentReplyId
             )
                 .onSuccess { loadFeed(); _messages.emit("Ответ отправлен! 🎣") }
                 .onFailure { error ->

@@ -7,7 +7,7 @@ enum class AnchorType(val value: String) {
     ON_FISHING("on_fishing"),       // Сейчас на рыбалке
     GOING_FISHING("going_fishing"), // Планирую поездку
     REQUEST_SPOT("request_spot"),   // Прошу порекомендовать место
-    JOINT_TRIP("joint_trip");       // ✅ НОВЫЙ: Совместный выезд
+    JOINT_TRIP("joint_trip");       // ✅ Совместный выезд
 
     companion object {
         fun fromString(value: String): AnchorType {
@@ -21,10 +21,11 @@ enum class AnchorType(val value: String) {
  */
 enum class ReplyType(val value: String) {
     WISH("WISH"),           // Пожелание / отказ («Не смогу приехать»)
-    ADVICE("ADVICE"),       // Совет текстом
+    ADVICE("ADVICE"),       // Совет текстом / ответ на вопрос
     SPOT_REC("SPOT_REC"),   // Рекомендация точки (с координатами)
     JOIN("JOIN"),           // Друг принял приглашение («Я приеду» / «Я с тобой»)
-    TAKE("TAKE");           // ✅ НОВЫЙ: Готов взять («Готов взять попутчика»)
+    TAKE("TAKE"),           // ✅ Готов взять («Готов взять попутчика»)
+    QUESTION("QUESTION");   // ✅ НОВЫЙ: уточняющий вопрос (тред)
 
     companion object {
         fun fromString(value: String): ReplyType {
@@ -41,9 +42,10 @@ enum class MessageTypeV2(val value: String) {
     FRIEND_ACCEPTED("FRIEND_ACCEPTED"),
     ANCHOR_ON_FISHING("ANCHOR_ON_FISHING"),
     ANCHOR_GOING_FISHING("ANCHOR_GOING_FISHING"),
-    ANCHOR_JOINT_TRIP("ANCHOR_JOINT_TRIP"),   // ✅ НОВЫЙ: Совместный выезд
+    ANCHOR_JOINT_TRIP("ANCHOR_JOINT_TRIP"),
     SPOT_REQUEST("SPOT_REQUEST"),
     ANCHOR_REPLY("ANCHOR_REPLY"),
+    REPLY_TO_ANCHOR_REPLY("REPLY_TO_ANCHOR_REPLY"),   // ✅ НОВЫЙ: ответ на ответ/вопрос (тред)
     SYSTEM("SYSTEM"),
 
     // ✅ ТИПЫ ДЛЯ КОММЕНТАРИЕВ

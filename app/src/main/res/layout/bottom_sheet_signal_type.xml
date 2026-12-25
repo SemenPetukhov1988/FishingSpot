@@ -73,7 +73,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Собираюсь на рыбалку — нужна актуальная информация о месте"
+            android:text="Собираюсь на рыбалку — нужна актуальная информация о месте!"
             android:textSize="15sp"
             android:textColor="#222222"
             android:layout_marginStart="16dp"/>
@@ -117,6 +117,7 @@
         android:background="#E7E8EC"/>
 
     <!-- ВАРИАНТ 4: СОВМЕСТНЫЙ ВЫЕЗД -->
+    <!-- ВАРИАНТ 4: СОВМЕСТНЫЙ ВЫЕЗД -->
     <LinearLayout
         android:id="@+id/btnJointTrip"
         android:layout_width="match_parent"
@@ -129,10 +130,11 @@
         android:background="?attr/selectableItemBackground">
 
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@android:drawable/ic_menu_compass"
-            app:tint="#0288D1"/>
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:src="@drawable/trirfinal"
+            app:tint="#0288D1"
+            android:scaleType="fitCenter"/>
 
         <TextView
             android:layout_width="wrap_content"
@@ -142,5 +144,6 @@
             android:textColor="#222222"
             android:layout_marginStart="16dp"/>
     </LinearLayout>
+
 
 </LinearLayout>

@@ -4,6 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
+    android:layout_marginStart="16dp"
     android:paddingBottom="6dp">
 
     <!-- Аватарка ответившего -->
@@ -15,7 +16,7 @@
         android:src="@drawable/fisherbl"
         android:scaleType="centerCrop" />
 
-    <!-- Контейнер для текста и времени -->
+    <!-- Контейнер для текста, времени и кнопки -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -29,22 +30,45 @@
             android:textColor="#0288D1"
             android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/tvReplyTime"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#999999"
-            android:textSize="11sp"
-            android:layout_marginTop="2dp"/>
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="2dp">
+
+            <TextView
+                android:id="@+id/tvReplyTime"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#999999"
+                android:textSize="11sp"/>
+
+            <TextView
+                android:id="@+id/btnReply"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="Ответить"
+                android:textSize="11sp"
+                android:textColor="#0288D1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- ✅ СИНЯЯ ТОЧКА ДЛЯ НЕПРОЧИТАННОГО ОТВЕТА -->
+    <!-- ✅ КРАСНАЯ ТОЧКА ДЛЯ НЕПРОЧИТАННОГО ОТВЕТА -->
     <View
         android:id="@+id/viewReplyUnreadIndicator"
         android:layout_width="8dp"
         android:layout_height="8dp"
         android:layout_marginStart="8dp"
-        android:background="@drawable/circle_background_blue"
+        android:background="@drawable/circle_background_red"
         android:visibility="gone" />
 
 </LinearLayout>

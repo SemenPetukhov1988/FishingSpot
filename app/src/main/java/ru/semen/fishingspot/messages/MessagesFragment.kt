@@ -40,6 +40,7 @@ import ru.semen.fishingspot.messages.data.JointTripAnchorItem
 import ru.semen.fishingspot.messages.data.SimpleMessageItem
 import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
 import ru.semen.fishingspot.messages.data.enums.ReplyType
+import ru.semen.fishingspot.messages.notifikation.AnchorReplyDialog
 import ru.semen.fishingspot.messages.notifikation.JointTripReplyDialog
 import ru.semen.fishingspot.messages.notifikation.RecommendSpotMapDialog
 import ru.semen.fishingspot.messages.notifikation.ReplyToPlanDialog
@@ -271,10 +272,14 @@ class MessagesFragment : Fragment() {
             onJoinFishingClick = { anchorId, anchorOwnerId ->
                 messagesViewModel.sendReply(anchorId, anchorOwnerId, ReplyType.JOIN, "Я приеду!")
             },
-            // ✅ НОВЫЙ КОЛБЭК: отклик на совместный выезд (JOIN/TAKE) → диалог с контактом
             onJointTripReplyClick = { anchorId, anchorOwnerId, replyType ->
                 JointTripReplyDialog.newInstance(anchorId, anchorOwnerId, replyType)
                     .show(childFragmentManager, "joint_trip_reply")
+            },
+            // ✅ НОВЫЙ КОЛБЭК: «Ответить» на ответ в треде
+            onReplyToReplyClick = { anchorId, anchorOwnerId, parentReplyId ->
+                AnchorReplyDialog.newInstance(anchorId, anchorOwnerId, parentReplyId)
+                    .show(childFragmentManager, "anchor_reply")
             }
         )
 
@@ -396,6 +401,9 @@ class MessagesFragment : Fragment() {
             } else if (item is JointTripAnchorItem && item.replies.any { !it.isRead }) {
                 visibleUnreadAnchorId = item.anchor.id
                 break
+            } else if (item is AnchorNotificationItem && item.replies.any { !it.isRead }) {
+                visibleUnreadAnchorId = item.anchor.id
+                break
             }
         }
 
@@ -470,7 +478,7 @@ class MessagesFragment : Fragment() {
                             binding.rvMessages.scrollToPosition(0)
                             scrollToTopOnNextUpdate = false
                         }
-                        checkVisibleAnchorsForRead()
+                        // ✅ checkVisibleAnchorsForRead() УБРАНО — бейдж не сбрасывается сразу
                     }
                     if (_binding == null) return@collectLatest
 

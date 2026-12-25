@@ -30,7 +30,8 @@ data class GoingFishingAnchorItem(
 
 data class AnchorNotificationItem(
     val message: UserMessage,
-    val anchor: Anchor
+    val anchor: Anchor,
+    val replies: List<AnchorReply> = emptyList()   // ✅ НОВЫЙ: тред (ответы под сообщением)
 ) : FeedItem {
     override val timestamp: Long = message.createdAt
 }
