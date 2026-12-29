@@ -14,6 +14,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isVisible
@@ -29,6 +30,7 @@ import ru.semen.fishingspot.messages.data.enums.AnchorType
 import ru.semen.fishingspot.messages.data.enums.MessageTypeV2
 import ru.semen.fishingspot.messages.data.enums.ReplyType
 import ru.semen.fishingspot.messages.data.models.AnchorReply
+import ru.semen.fishingspot.utils.UserSessionManager
 import ru.semen.fishingspot.utils.loadUserAvatar
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,7 +54,7 @@ class MessagesAdapter(
     private val onReplyAuthorClick: ((senderId: String) -> Unit)? = null,
     private val onJoinFishingClick: ((anchorId: String, anchorOwnerId: String) -> Unit)? = null,
     private val onJointTripReplyClick: ((anchorId: String, anchorOwnerId: String, replyType: ReplyType) -> Unit)? = null,
-    private val onReplyToReplyClick: ((anchorId: String, anchorOwnerId: String, parentReplyId: String) -> Unit)? = null
+    private val onReplyToReplyClick: ((anchorId: String, anchorOwnerId: String, parentReplyId: String, parentSenderName: String) -> Unit)? = null
 ) : ListAdapter<FeedItem, RecyclerView.ViewHolder>(FeedItemDiffCallback()) {
 
     companion object {
@@ -219,7 +221,6 @@ class MessagesAdapter(
                         }
                     }
                 }
-                // ✅ НОВОЕ: ответ на ваш ответ (тред)
                 MessageTypeV2.REPLY_TO_ANCHOR_REPLY -> {
                     binding.tvSenderName.text = msg.senderName.ifEmpty { "Рыбак" }
                     binding.tvMessageAction.text = msg.contentText ?: "ответил на ваш ответ"
@@ -311,11 +312,12 @@ class MessagesAdapter(
 
             binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
 
-            binding.containerReplies.removeAllViews()
-            binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
-            item.replies.forEach { reply ->
-                binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
+            binding.ivInfo.setOnClickListener {
+                onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
             }
+
+            binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
+            populateReplies(binding.containerReplies, item.replies)
 
             binding.root.setOnClickListener(null)
             binding.root.isClickable = false
@@ -345,11 +347,8 @@ class MessagesAdapter(
 
             binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
 
-            binding.containerReplies.removeAllViews()
             binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
-            item.replies.forEach { reply ->
-                binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
-            }
+            populateReplies(binding.containerReplies, item.replies)
 
             binding.ivInfo.setOnClickListener {
                 onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
@@ -388,11 +387,8 @@ class MessagesAdapter(
 
             binding.tvAnchorTime.text = getTimeAgo(anchor.createdAt)
 
-            binding.containerReplies.removeAllViews()
             binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
-            item.replies.forEach { reply ->
-                binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
-            }
+            populateReplies(binding.containerReplies, item.replies)
 
             binding.ivInfo.setOnClickListener {
                 onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
@@ -421,6 +417,10 @@ class MessagesAdapter(
                 visibility = if (msg.isRead) View.GONE else View.VISIBLE
             }
 
+            binding.ivInfo.setOnClickListener {
+                onShowDetailsClick?.invoke(anchor.lat, anchor.lon, anchor.plannedDate)
+            }
+
             val hasThread = item.replies.isNotEmpty()
 
             when (anchor.type) {
@@ -437,11 +437,12 @@ class MessagesAdapter(
                     }
 
                     if (!hasThread) {
+                        // ✅ «Своё сообщение» (начало треда) вместо «На карте» — карта теперь по ivInfo
                         binding.btnShowOnMap.visibility = View.VISIBLE
-                        binding.btnShowOnMap.text = "На карте"
+                        binding.btnShowOnMap.text = "Своё сообщение"
                         binding.btnShowOnMap.setOnClickListener {
                             if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-                            onShowMapClick?.invoke(item)
+                            onReplyToReplyClick?.invoke(msg.anchorId, anchor.userId, "", "")
                         }
 
                         binding.btnDeclineFishing.visibility = View.VISIBLE
@@ -552,27 +553,14 @@ class MessagesAdapter(
                 }
             }
 
-            // ✅ «Ответить» у головного — для ВСЕХ типов, когда треда нет
-//            if (!hasThread) {
-//                binding.tvReplyAction.visibility = View.VISIBLE
-//                binding.tvReplyAction.setOnClickListener {
-//                    if (!msg.isRead) { fadeOutView(binding.viewUnreadIndicator); onMarkAsRead?.invoke(item) }
-//                    onReplyToReplyClick?.invoke(msg.anchorId, anchor.userId, "")
-//                }
-//            }
+            // ✅ tvReplyAction «Написать» больше не показывается: для ON_FISHING её роль выполняет «Своё сообщение»,
+            // для остальных типов тред начинается через кнопки отклика.
 
-            // ✅ Тред (переписка) под головным
-            binding.containerReplies.removeAllViews()
             binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
-            item.replies.forEach { reply ->
-                binding.containerReplies.addView(createReplyView(reply, binding.containerReplies))
-            }
+            populateReplies(binding.containerReplies, item.replies)
 
+            // ✅ Тап по карточке НЕ читает — читает только кнопка первичного отклика
             binding.root.setOnClickListener {
-                if (!msg.isRead) {
-                    fadeOutView(binding.viewUnreadIndicator)
-                    onMarkAsRead?.invoke(item)
-                }
                 onSenderClick?.invoke(item)
             }
         }
@@ -671,10 +659,50 @@ class MessagesAdapter(
     }
 
     // Helpers
+
+    private fun populateReplies(container: LinearLayout, replies: List<AnchorReply>) {
+        container.removeAllViews()
+        if (replies.isEmpty()) return
+
+        val byId = replies.associateBy { it.id }
+        val rootIds = replies.filter { it.parentReplyId.isEmpty() }.map { it.id }.toSet()
+
+        fun findRootId(reply: AnchorReply): String {
+            var cur = reply
+            var guard = 0
+            while (cur.parentReplyId.isNotEmpty() && guard < 10) {
+                if (cur.parentReplyId in rootIds) return cur.parentReplyId
+                val parent = byId[cur.parentReplyId] ?: break
+                cur = parent
+                guard++
+            }
+            return if (reply.parentReplyId.isEmpty()) reply.id else cur.id
+        }
+
+        val roots = replies.filter { it.parentReplyId.isEmpty() }
+        for (root in roots) {
+            container.addView(createReplyView(root, container))
+            val children = replies.filter { it.parentReplyId.isNotEmpty() && findRootId(it) == root.id }
+            for (child in children) {
+                container.addView(createReplyView(child, container))
+            }
+        }
+
+        val shownIds = mutableSetOf<String>()
+        roots.forEach { shownIds.add(it.id) }
+        replies.filter { it.parentReplyId.isNotEmpty() && findRootId(it) !in rootIds }.forEach { orphan ->
+            if (shownIds.add(orphan.id)) {
+                container.addView(createReplyView(orphan, container))
+            }
+        }
+    }
+
     private fun createReplyView(reply: AnchorReply, parent: ViewGroup): View {
         return if (reply.type == ReplyType.SPOT_REC) {
             LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_spot_recommendation_reply, parent, false).apply {
+                    applyReplyIndent(reply.parentReplyId, parent)
+
                     val avatar = findViewById<ImageView>(R.id.ivRecAvatar)
                     avatar.loadUserAvatar(reply.senderAvatarUrl, reply.senderId)
                     avatar.setOnClickListener {
@@ -692,20 +720,15 @@ class MessagesAdapter(
                         onShowRecommendationMapClick?.invoke(reply.recSpotLat, reply.recSpotLon, reply.senderName)
                     }
 
-                    findViewById<TextView>(R.id.btnReply).setOnClickListener {
-                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
-                    }
-
+                    val currentUserId = UserSessionManager.getCurrentUserId(parent.context).orEmpty()
                     val unreadDot = findViewById<View>(R.id.viewReplyUnreadIndicator)
-                    unreadDot?.visibility = if (reply.isRead) View.GONE else View.VISIBLE
-
-                    setOnClickListener {
-                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
-                    }
+                    unreadDot?.visibility = if (reply.isRead || reply.senderId == currentUserId) View.GONE else View.VISIBLE
                 }
         } else {
             LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_reply_signal, parent, false).apply {
+                    applyReplyIndent(reply.parentReplyId, parent)
+
                     val tvText = findViewById<TextView>(R.id.tvReplyText)
                     val tvTime = findViewById<TextView>(R.id.tvReplyTime)
                     val avatar = findViewById<ImageView>(R.id.ivReplyAvatar)
@@ -713,14 +736,6 @@ class MessagesAdapter(
                     avatar.setOnClickListener {
                         if (reply.senderId.isNotBlank()) {
                             onReplyAuthorClick?.invoke(reply.senderId)
-                        }
-                    }
-
-                    if (reply.parentReplyId.isNotEmpty()) {
-                        val params = tvText.layoutParams as? ViewGroup.MarginLayoutParams
-                        if (params != null) {
-                            params.marginStart = (24 * parent.resources.displayMetrics.density).toInt()
-                            tvText.layoutParams = params
                         }
                     }
 
@@ -738,17 +753,31 @@ class MessagesAdapter(
                     }
                     tvTime.text = getTimeAgo(reply.createdAt)
 
-                    findViewById<TextView>(R.id.btnReply).setOnClickListener {
-                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
+                    val btnReply = findViewById<TextView>(R.id.btnReply)
+                    if (reply.parentReplyId.isEmpty()) {
+                        btnReply.visibility = View.VISIBLE
+                        btnReply.setOnClickListener {
+                            onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id, reply.senderName)
+                        }
+                    } else {
+                        btnReply.visibility = View.GONE
+                        btnReply.setOnClickListener(null)
                     }
 
+                    val currentUserId = UserSessionManager.getCurrentUserId(parent.context).orEmpty()
                     val unreadDot = findViewById<View>(R.id.viewReplyUnreadIndicator)
-                    unreadDot?.visibility = if (reply.isRead) View.GONE else View.VISIBLE
-
-                    setOnClickListener {
-                        onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id)
-                    }
+                    unreadDot?.visibility = if (reply.isRead || reply.senderId == currentUserId) View.GONE else View.VISIBLE
                 }
+        }
+    }
+
+    private fun View.applyReplyIndent(parentReplyId: String, parent: ViewGroup) {
+        val density = parent.resources.displayMetrics.density
+        val indentDp = if (parentReplyId.isEmpty()) 32 else 56
+        val params = layoutParams as? ViewGroup.MarginLayoutParams
+        if (params != null) {
+            params.marginStart = (indentDp * density).toInt()
+            layoutParams = params
         }
     }
 

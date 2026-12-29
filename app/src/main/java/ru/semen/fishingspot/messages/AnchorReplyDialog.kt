@@ -22,17 +22,20 @@ class AnchorReplyDialog : BottomSheetDialogFragment() {
         const val ARG_ANCHOR_ID = "anchor_id"
         const val ARG_ANCHOR_OWNER_ID = "anchor_owner_id"
         const val ARG_PARENT_REPLY_ID = "parent_reply_id"
+        const val ARG_PARENT_SENDER_NAME = "parent_sender_name"   // ✅ НОВЫЙ
 
         fun newInstance(
             anchorId: String,
             anchorOwnerId: String,
-            parentReplyId: String
+            parentReplyId: String,
+            parentSenderName: String = ""   // ✅ НОВЫЙ
         ): AnchorReplyDialog {
             return AnchorReplyDialog().apply {
                 arguments = Bundle().apply {
                     putString(ARG_ANCHOR_ID, anchorId)
                     putString(ARG_ANCHOR_OWNER_ID, anchorOwnerId)
                     putString(ARG_PARENT_REPLY_ID, parentReplyId)
+                    putString(ARG_PARENT_SENDER_NAME, parentSenderName)
                 }
             }
         }
@@ -47,6 +50,14 @@ class AnchorReplyDialog : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // ✅ Заголовок «Ответ: {имя}»
+        val parentSenderName = arguments?.getString(ARG_PARENT_SENDER_NAME)?.trim().orEmpty()
+        binding.tvTitle.text = if (parentSenderName.isNotEmpty()) {
+            "Ответ: $parentSenderName"
+        } else {
+            "Ответить на сообщение"
+        }
 
         binding.btnSendReply.setOnClickListener {
             val text = binding.etReplyText.text?.toString()?.trim().orEmpty()

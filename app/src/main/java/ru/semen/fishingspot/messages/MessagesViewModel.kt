@@ -76,8 +76,8 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 .onSuccess { items ->
                     val serverIds = items.mapNotNull { getItemId(it) }.toSet()
                     _hiddenIds.value = _hiddenIds.value intersect serverIds
-                    updateUnreadCounts(items)
                     _uiState.value = MessagesUiState.Success(items, isRefreshing = false)
+                    recalcUnreadCounts()
                 }
                 .onFailure { error ->
                     if (current is MessagesUiState.Success) {
@@ -103,7 +103,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             _uiState.value = current.copy(feedItems = updatedItems)
-            updateUnreadCounts(updatedItems)
+            recalcUnreadCounts()
         }
 
         viewModelScope.launch {
@@ -123,7 +123,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 } else item
             }
             _uiState.value = current.copy(feedItems = updatedItems)
-            updateUnreadCounts(updatedItems)
+            recalcUnreadCounts()
         }
 
         DraftSpotStorage.markAsRead(getApplication(), draftId)
@@ -142,7 +142,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             _uiState.value = current.copy(feedItems = updatedItems)
-            updateUnreadCounts(updatedItems)
+            recalcUnreadCounts()
         }
 
         viewModelScope.launch {
@@ -151,10 +151,13 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun updateUnreadCounts(items: List<FeedItem>) {
+        val currentUserId = UserSessionManager.getCurrentUserId(getApplication()).orEmpty()
+
         _unreadIncomingCount.value = items.count { item ->
             when (item) {
                 is SimpleMessageItem -> !item.message.isRead
-                is AnchorNotificationItem -> !item.message.isRead || item.replies.any { !it.isRead }
+                is AnchorNotificationItem -> !item.message.isRead ||
+                        item.replies.any { !it.isRead && it.senderId != currentUserId }
                 is AnchorReplyNotificationItem -> !item.notification.isRead
                 else -> false
             }
@@ -162,11 +165,19 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
         _unreadOutgoingCount.value = items.count { item ->
             when (item) {
-                is AnchorGroupItem -> item.replies.any { !it.isRead }
-                is GoingFishingAnchorItem -> item.replies.any { !it.isRead }
-                is JointTripAnchorItem -> item.replies.any { !it.isRead }
+                is AnchorGroupItem -> item.replies.any { !it.isRead && it.senderId != currentUserId }
+                is GoingFishingAnchorItem -> item.replies.any { !it.isRead && it.senderId != currentUserId }
+                is JointTripAnchorItem -> item.replies.any { !it.isRead && it.senderId != currentUserId }
                 else -> false
             }
+        }
+    }
+
+    private fun recalcUnreadCounts() {
+        val current = _uiState.value
+        if (current is MessagesUiState.Success) {
+            val visible = current.feedItems.filter { getItemId(it) !in _hiddenIds.value }
+            updateUnreadCounts(visible)
         }
     }
 
@@ -186,24 +197,49 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     fun hideItem(item: FeedItem) {
         val id = getItemId(item) ?: return
         _hiddenIds.value = _hiddenIds.value + id
+        recalcUnreadCounts()
 
         viewModelScope.launch {
             when (item) {
                 is SimpleMessageItem -> messagesRepository.deleteMessage(item.message.id)
-                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                    .onFailure {
+                        _hiddenIds.value = _hiddenIds.value - id
+                        recalcUnreadCounts()
+                        _messages.emit("Не удалось удалить")
+                    }
                 is AnchorNotificationItem -> messagesRepository.deleteMessage(item.message.id)
-                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                    .onFailure {
+                        _hiddenIds.value = _hiddenIds.value - id
+                        recalcUnreadCounts()
+                        _messages.emit("Не удалось удалить")
+                    }
                 is AnchorReplyNotificationItem -> messagesRepository.deleteMessage(item.notification.id)
-                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                    .onFailure {
+                        _hiddenIds.value = _hiddenIds.value - id
+                        recalcUnreadCounts()
+                        _messages.emit("Не удалось удалить")
+                    }
                 is AnchorGroupItem -> messagesRepository.deleteAnchor(item.anchor.id)
                     .onSuccess { _messages.emit("Якорь удалён 🗑️") }
-                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                    .onFailure {
+                        _hiddenIds.value = _hiddenIds.value - id
+                        recalcUnreadCounts()
+                        _messages.emit("Не удалось удалить")
+                    }
                 is GoingFishingAnchorItem -> messagesRepository.deleteAnchor(item.anchor.id)
                     .onSuccess { _messages.emit("Якорь удалён 🗑️") }
-                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                    .onFailure {
+                        _hiddenIds.value = _hiddenIds.value - id
+                        recalcUnreadCounts()
+                        _messages.emit("Не удалось удалить")
+                    }
                 is JointTripAnchorItem -> messagesRepository.deleteAnchor(item.anchor.id)
                     .onSuccess { _messages.emit("Якорь удалён 🗑️") }
-                    .onFailure { _hiddenIds.value = _hiddenIds.value - id; _messages.emit("Не удалось удалить") }
+                    .onFailure {
+                        _hiddenIds.value = _hiddenIds.value - id
+                        recalcUnreadCounts()
+                        _messages.emit("Не удалось удалить")
+                    }
             }
         }
     }
@@ -271,17 +307,27 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     fun acceptFriendRequest(senderId: String, messageId: String) {
         viewModelScope.launch {
             _hiddenIds.value = _hiddenIds.value + messageId
+            recalcUnreadCounts()
             friendsRepository.acceptFriendRequest(senderId, messageId)
                 .onSuccess { loadFeed() }
-                .onFailure { _hiddenIds.value = _hiddenIds.value - messageId; _messages.emit("Ошибка: ${it.message}") }
+                .onFailure {
+                    _hiddenIds.value = _hiddenIds.value - messageId
+                    recalcUnreadCounts()
+                    _messages.emit("Ошибка: ${it.message}")
+                }
         }
     }
 
     fun declineFriendRequest(messageId: String) {
         viewModelScope.launch {
             _hiddenIds.value = _hiddenIds.value + messageId
+            recalcUnreadCounts()
             messagesRepository.deleteMessage(messageId)
-                .onFailure { _hiddenIds.value = _hiddenIds.value - messageId; _messages.emit("Не удалось отклонить") }
+                .onFailure {
+                    _hiddenIds.value = _hiddenIds.value - messageId
+                    recalcUnreadCounts()
+                    _messages.emit("Не удалось отклонить")
+                }
         }
     }
 

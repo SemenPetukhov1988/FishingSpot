@@ -29,13 +29,13 @@
                 android:src="@android:drawable/ic_menu_compass"
                 app:tint="#E53935"
                 android:layout_marginEnd="12dp" />
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <!-- ПОДПИСЬ ТИПА ЯКОРЯ (для ON_FISHING) -->
                 <TextView
                     android:id="@+id/tvAnchorType"
                     android:layout_width="wrap_content"
@@ -45,7 +45,6 @@
                     android:textColor="#000000"
                     android:visibility="gone" />
 
-                <!-- ОСНОВНОЙ ТЕКСТ (GOING_FISHING / REQUEST_SPOT) -->
                 <TextView
                     android:id="@+id/tvAnchorText"
                     android:layout_width="match_parent"
@@ -55,7 +54,6 @@
                     android:textColor="#000000"
                     android:lineSpacingExtra="3dp" />
 
-                <!-- ✅ ТЕКСТ СООБЩЕНИЯ (ON_FISHING) — весь с отступом, меньше шрифт -->
                 <TextView
                     android:id="@+id/tvAnchorMessage"
                     android:layout_width="match_parent"
@@ -66,10 +64,8 @@
                     android:textColor="#0077FF"
                     android:lineSpacingExtra="2dp"
                     android:visibility="gone" />
-
             </LinearLayout>
 
-            <!-- СИНЯЯ ТОЧКА (НЕПРОЧИТАННОЕ) -->
             <View
                 android:id="@+id/viewUnreadIndicator"
                 android:layout_width="10dp"
@@ -78,6 +74,14 @@
                 android:background="@drawable/circle_background_blue"
                 android:visibility="gone" />
 
+            <!-- ✅ ИНФО-ИКОНКА (самый правый) → карта -->
+            <ImageView
+                android:id="@+id/ivInfo"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="8dp"
+                android:src="@drawable/ic_info_circle"
+                android:contentDescription="Открыть карту" />
         </LinearLayout>
 
         <!-- ВРЕМЯ -->
@@ -99,7 +103,6 @@
             android:layout_marginTop="8dp"
             android:orientation="vertical"
             android:visibility="gone" />
-
     </LinearLayout>
 
     <View
@@ -108,5 +111,4 @@
         android:background="#E1E3E6"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp" />
-
 </LinearLayout>

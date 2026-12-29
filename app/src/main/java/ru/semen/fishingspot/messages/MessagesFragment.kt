@@ -51,6 +51,7 @@ import ru.semen.fishingspot.profile_avatar.EditProfileDialog
 import ru.semen.fishingspot.utils.AppwriteManager
 import ru.semen.fishingspot.utils.ImageUtils
 import ru.semen.fishingspot.utils.NetworkMonitor
+import ru.semen.fishingspot.utils.UserSessionManager
 import java.io.File
 
 class MessagesFragment : Fragment() {
@@ -276,9 +277,8 @@ class MessagesFragment : Fragment() {
                 JointTripReplyDialog.newInstance(anchorId, anchorOwnerId, replyType)
                     .show(childFragmentManager, "joint_trip_reply")
             },
-            // ✅ НОВЫЙ КОЛБЭК: «Ответить» на ответ в треде
-            onReplyToReplyClick = { anchorId, anchorOwnerId, parentReplyId ->
-                AnchorReplyDialog.newInstance(anchorId, anchorOwnerId, parentReplyId)
+            onReplyToReplyClick = { anchorId, anchorOwnerId, parentReplyId, parentSenderName ->
+                AnchorReplyDialog.newInstance(anchorId, anchorOwnerId, parentReplyId, parentSenderName)
                     .show(childFragmentManager, "anchor_reply")
             }
         )
@@ -389,19 +389,21 @@ class MessagesFragment : Fragment() {
         val firstVisible = layoutManager.findFirstVisibleItemPosition()
         val lastVisible = layoutManager.findLastVisibleItemPosition()
 
+        val currentUserId = UserSessionManager.getCurrentUserId(requireContext()).orEmpty()
+
         var visibleUnreadAnchorId: String? = null
         for (i in firstVisible..lastVisible) {
             val item = adapter.getItemAt(i) ?: continue
-            if (item is AnchorGroupItem && item.replies.any { !it.isRead }) {
+            if (item is AnchorGroupItem && item.replies.any { !it.isRead && it.senderId != currentUserId }) {
                 visibleUnreadAnchorId = item.anchor.id
                 break
-            } else if (item is GoingFishingAnchorItem && item.replies.any { !it.isRead }) {
+            } else if (item is GoingFishingAnchorItem && item.replies.any { !it.isRead && it.senderId != currentUserId }) {
                 visibleUnreadAnchorId = item.anchor.id
                 break
-            } else if (item is JointTripAnchorItem && item.replies.any { !it.isRead }) {
+            } else if (item is JointTripAnchorItem && item.replies.any { !it.isRead && it.senderId != currentUserId }) {
                 visibleUnreadAnchorId = item.anchor.id
                 break
-            } else if (item is AnchorNotificationItem && item.replies.any { !it.isRead }) {
+            } else if (item is AnchorNotificationItem && item.replies.any { !it.isRead && it.senderId != currentUserId }) {
                 visibleUnreadAnchorId = item.anchor.id
                 break
             }
@@ -478,12 +480,12 @@ class MessagesFragment : Fragment() {
                             binding.rvMessages.scrollToPosition(0)
                             scrollToTopOnNextUpdate = false
                         }
-                        // ✅ checkVisibleAnchorsForRead() УБРАНО — бейдж не сбрасывается сразу
                     }
                     if (_binding == null) return@collectLatest
 
                     binding.layoutEmptyState.visibility = if (feedItems.isEmpty()) View.VISIBLE else View.GONE
                     binding.rvMessages.visibility = if (feedItems.isEmpty()) View.GONE else View.VISIBLE
+                    binding.rvMessages.post { checkVisibleAnchorsForRead() }
                 }
             }
         }

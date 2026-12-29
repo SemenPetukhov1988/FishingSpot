@@ -3,6 +3,8 @@ package ru.semen.fishingspot.fragment
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -47,13 +49,21 @@ class MainTabsFragment : Fragment() {
     private val REPLIES_COL_ID = "6b0c4f08003411920d3b"
     private val DB_ID = "6ad5021a0029a2c88786"
 
-    // ✅ Офлайн-режим
     private lateinit var networkMonitor: NetworkMonitor
     private var noInternetDialog: NoInternetDialogFragment? = null
     private var noInternetObserver: Observer<Boolean>? = null
 
-    // ✅ Флаг: показывали ли уже уведомление о черновиках
     private var draftNotificationShown = false
+
+    private val badgeCheckHandler = Handler(Looper.getMainLooper())
+    private val badgeCheckRunnable = Runnable {
+        if (_binding == null) return@Runnable
+        val ctx = context ?: return@Runnable
+        val userId = UserSessionManager.getCurrentUserId(ctx)
+        if (!userId.isNullOrEmpty() && currentSelectedItemId != R.id.nav_stats) {
+            checkUnreadMessagesAndReplies(userId)
+        }
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentMainTabsBinding.inflate(inflater, container, false)
@@ -85,8 +95,13 @@ class MainTabsFragment : Fragment() {
 
             applyTab(item.itemId)
 
-            if (previousTab == R.id.nav_stats && item.itemId != R.id.nav_stats) {
+            if (item.itemId == R.id.nav_stats) {
                 hideMessagesBadge()
+            } else if (previousTab == R.id.nav_stats) {
+                val userId = UserSessionManager.getCurrentUserId(requireContext())
+                if (!userId.isNullOrEmpty()) {
+                    checkUnreadMessagesAndReplies(userId)
+                }
             }
 
             val iconView = binding.bottomNavigation.findViewById<View>(item.itemId)
@@ -99,27 +114,19 @@ class MainTabsFragment : Fragment() {
 
         startRealtimeBadge()
 
-        // ✅ Подписываемся на сеть и показываем диалог при необходимости
         setupNetworkObserver()
     }
-
-    // ============================================================================================
-    // ✅ ОФЛАЙН-РЕЖИМ: ДИАЛОГ «НЕТ ИНТЕРНЕТА»
-    // ============================================================================================
 
     private fun setupNetworkObserver() {
         noInternetObserver = Observer { isOnline ->
             if (_binding == null) return@Observer
             if (isOnline == true) {
-                // Сеть появилась — закрываем диалог, если он открыт
                 if (noInternetDialog?.isAdded == true) {
                     noInternetDialog?.dismissAllowingStateLoss()
                     noInternetDialog = null
                 }
-                // ✅ Показываем уведомление о черновиках (один раз за запуск)
                 showDraftNotificationIfNeeded()
             } else {
-                // Сети нет — показываем диалог
                 showNoInternetDialogIfNeeded()
             }
         }
@@ -129,7 +136,7 @@ class MainTabsFragment : Fragment() {
     private fun showDraftNotificationIfNeeded() {
         if (_binding == null) return
         if (draftNotificationShown) return
-        if (currentSelectedItemId == R.id.nav_stats) return // уже на вкладке «Сообщения»
+        if (currentSelectedItemId == R.id.nav_stats) return
 
         val hasDrafts = try {
             DraftSpotStorage.hasDrafts(requireContext())
@@ -196,7 +203,7 @@ class MainTabsFragment : Fragment() {
     }
 
     // ============================================================================================
-    // ✅ ЛОГИКА БЕЙДЖА ЧЕРЕЗ REALTIME С ДИАГНОСТИКОЙ
+    // ✅ REALTIME-БЕЙДЖ
     // ============================================================================================
 
     private fun startRealtimeBadge() {
@@ -223,9 +230,11 @@ class MainTabsFragment : Fragment() {
                 return@subscribe
             }
 
-            val isCreateOrUpdate = events.any { it.endsWith(".create") || it.endsWith(".update") }
-            if (!isCreateOrUpdate) {
-                Log.d(TAG, "⏭️ Пропускаем (не create/update)")
+            val isRelevant = events.any {
+                it.endsWith(".create") || it.endsWith(".update") || it.endsWith(".delete")
+            }
+            if (!isRelevant) {
+                Log.d(TAG, "⏭️ Пропускаем (не create/update/delete)")
                 return@subscribe
             }
 
@@ -234,29 +243,19 @@ class MainTabsFragment : Fragment() {
                 return@subscribe
             }
 
-            val recipientId = data["recipientId"] as? String
-            val isRead = data["isRead"] as? Boolean ?: true
-            if (recipientId == userId && !isRead) {
-                Log.d(TAG, "✅ Новое сообщение! Показываем бейдж")
-                requireActivity().runOnUiThread { showMessagesBadge() }
-                return@subscribe
-            }
-
-            val anchorOwnerId = data["anchorOwnerId"] as? String
-            val replyIsRead = data["isRead"] as? Boolean ?: true
-            if (anchorOwnerId == userId && !replyIsRead) {
-                Log.d(TAG, "✅ Новый ответ на якорь! Показываем бейдж")
-                requireActivity().runOnUiThread { showMessagesBadge() }
-            }
+            badgeCheckHandler.removeCallbacks(badgeCheckRunnable)
+            badgeCheckHandler.postDelayed(badgeCheckRunnable, 300)
         }
 
         checkUnreadMessagesAndReplies(userId)
     }
 
     private fun checkUnreadMessagesAndReplies(userId: String) {
-        Log.d(TAG, "🔍 Первичная проверка непрочитанных...")
+        if (_binding == null) return
+        Log.d(TAG, "🔍 Проверка непрочитанных...")
         viewLifecycleOwner.lifecycleScope.launch {
             try {
+                // 1. Непрочитанные входящие сообщения
                 val messagesResult = withContext(Dispatchers.IO) {
                     AppwriteManager.databases.listDocuments(
                         databaseId = DB_ID,
@@ -268,22 +267,58 @@ class MainTabsFragment : Fragment() {
                         )
                     )
                 }
-                Log.d(TAG, "📊 Непрочитанных сообщений: ${messagesResult.documents.size}")
 
-                val repliesResult = withContext(Dispatchers.IO) {
+                // 2. Непрочитанные чужие ответы под моими якорями
+                val repliesMyAnchorsResult = withContext(Dispatchers.IO) {
                     AppwriteManager.databases.listDocuments(
                         databaseId = DB_ID,
                         collectionId = REPLIES_COL_ID,
                         queries = listOf(
                             Query.equal("anchorOwnerId", userId),
                             Query.equal("isRead", false),
+                            Query.notEqual("senderId", userId),
                             Query.limit(1)
                         )
                     )
                 }
-                Log.d(TAG, "📊 Непрочитанных ответов: ${repliesResult.documents.size}")
 
-                if (messagesResult.documents.isNotEmpty() || repliesResult.documents.isNotEmpty()) {
+                // 3. Непрочитанные чужие ответы под входящими якорями
+                val incomingAnchorIds = withContext(Dispatchers.IO) {
+                    val myMessages = AppwriteManager.databases.listDocuments(
+                        databaseId = DB_ID,
+                        collectionId = MESSAGES_COL_ID,
+                        queries = listOf(
+                            Query.equal("recipientId", userId),
+                            Query.limit(200)
+                        )
+                    )
+                    myMessages.documents.mapNotNull { it.data["anchorId"] as? String }
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                }
+
+                var incomingRepliesExist = false
+                if (incomingAnchorIds.isNotEmpty()) {
+                    val incomingRepliesResult = withContext(Dispatchers.IO) {
+                        AppwriteManager.databases.listDocuments(
+                            databaseId = DB_ID,
+                            collectionId = REPLIES_COL_ID,
+                            queries = listOf(
+                                Query.equal("anchorId", incomingAnchorIds),
+                                Query.equal("isRead", false),
+                                Query.notEqual("senderId", userId),
+                                Query.limit(1)
+                            )
+                        )
+                    }
+                    incomingRepliesExist = incomingRepliesResult.documents.isNotEmpty()
+                }
+
+                val hasUnread = messagesResult.documents.isNotEmpty() ||
+                        repliesMyAnchorsResult.documents.isNotEmpty() ||
+                        incomingRepliesExist
+
+                if (hasUnread) {
                     if (currentSelectedItemId != R.id.nav_stats) {
                         Log.d(TAG, "✅ Есть непрочитанные, показываем бейдж")
                         showMessagesBadge()
@@ -328,7 +363,8 @@ class MainTabsFragment : Fragment() {
         realtimeSubscription?.close()
         realtimeSubscription = null
 
-        // ✅ Снимаем наблюдателя и закрываем диалог
+        badgeCheckHandler.removeCallbacks(badgeCheckRunnable)
+
         noInternetObserver?.let { networkMonitor.removeObserver(it) }
         noInternetObserver = null
         noInternetDialog?.dismissAllowingStateLoss()
