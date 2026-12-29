@@ -56,6 +56,35 @@ class MessagesRepository(private val context: Context) {
         )
     }
 
+    /**
+     * ✅ Свежесть элемента для сортировки ленты:
+     *   max(createdAt якоря/сообщения, max(createdAt ЧУЖИХ ответов)).
+     * Свои ответы (senderId == currentUserId) НЕ учитываются.
+     * Покрыты все 6 типов FeedItem.
+     */
+    private fun activityTimestamp(item: FeedItem, currentUserId: String): Long {
+        val base = when (item) {
+            is AnchorGroupItem -> item.anchor.createdAt
+            is GoingFishingAnchorItem -> item.anchor.createdAt
+            is JointTripAnchorItem -> item.anchor.createdAt
+            is AnchorNotificationItem -> item.message.createdAt
+            is SimpleMessageItem -> item.message.createdAt
+            is AnchorReplyNotificationItem -> item.notification.createdAt
+        }
+        val latestForeignReply = when (item) {
+            is AnchorGroupItem ->
+                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            is GoingFishingAnchorItem ->
+                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            is JointTripAnchorItem ->
+                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            is AnchorNotificationItem ->
+                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            else -> null
+        }
+        return maxOf(base, latestForeignReply ?: 0L)
+    }
+
     suspend fun getFeedItems(userId: String): Result<List<FeedItem>> = withContext(Dispatchers.IO) {
         Log.d(TAG, "▶️ [getFeedItems] START. userId='$userId'")
         try {
@@ -91,7 +120,6 @@ class MessagesRepository(private val context: Context) {
             }
             Log.d(TAG, "📥 Входящих уведомлений: ${userMessages.size}")
 
-            // ✅ ID якорей, для которых надо грузить ответы (мои + чужие из уведомлений)
             val friendAnchorIds = userMessages
                 .filter { it.anchorId.isNotEmpty() && it.anchorId !in myAnchorIds }
                 .filter { it.type in setOf(
@@ -185,7 +213,6 @@ class MessagesRepository(private val context: Context) {
                 }
             }
 
-            // ✅ ПОДМЕШИВАЕМ ЛОКАЛЬНЫЕ ЧЕРНОВИКИ ТОЧЕК
             try {
                 val drafts = DraftSpotStorage.getAll(context)
                 if (drafts.isNotEmpty()) {
@@ -231,8 +258,10 @@ class MessagesRepository(private val context: Context) {
                 Log.w(TAG, "⚠️ Не удалось предзагрузить аватарки: ${e.message}")
             }
 
+            // ✅ Сортировка: свежие сверху, по activityTimestamp (чужие ответы учитываются, свои — нет)
             val sortedItems = feedItems.sortedWith(
-                compareByDescending<FeedItem> { item -> item.timestamp }
+                compareByDescending<FeedItem> { activityTimestamp(it, userId) }
+                    .thenByDescending { it.timestamp }
             )
 
             Result.success(sortedItems)
@@ -511,7 +540,7 @@ class MessagesRepository(private val context: Context) {
         recSpotLat: Double = 0.0,
         recSpotLon: Double = 0.0,
         contact: String = "",
-        parentReplyId: String = ""   // ✅ НОВЫЙ: id родительского ответа (для треда)
+        parentReplyId: String = ""
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             Log.d("REPLY_DEBUG", "📥 [sendReply] anchorId='$anchorId', anchorOwnerId='$anchorOwnerId', parentReplyId='$parentReplyId'")
@@ -520,7 +549,6 @@ class MessagesRepository(private val context: Context) {
                 Log.e("REPLY_DEBUG", "❌ ВНИМАНИЕ: anchorOwnerId ПУСТОЙ! Значит, он не дошел из UI.")
             }
 
-            // ✅ СЕРВЕРНАЯ ЗАЩИТА ОТ ПОВТОРНОГО ОТВЕТА — ТОЛЬКО ДЛЯ JOIN/WISH/TAKE
             if (replyType == ReplyType.JOIN || replyType == ReplyType.WISH || replyType == ReplyType.TAKE) {
                 val existing = AppwriteManager.databases.listDocuments(
                     DB_ID, REPLIES_COL_ID,
@@ -541,6 +569,8 @@ class MessagesRepository(private val context: Context) {
             }
 
             val replyDocId = io.appwrite.ID.unique()
+            val replyIsRead = (userId == anchorOwnerId)
+
             AppwriteManager.databases.createDocument(
                 DB_ID, REPLIES_COL_ID, replyDocId,
                 mapOf(
@@ -554,14 +584,13 @@ class MessagesRepository(private val context: Context) {
                     "recSpotLat" to recSpotLat,
                     "recSpotLon" to recSpotLon,
                     "createdAt" to System.currentTimeMillis(),
-                    "isRead" to false,
+                    "isRead" to replyIsRead,
                     "contact" to contact,
                     "parentReplyId" to parentReplyId
                 )
             )
-            Log.d(TAG, "✅ Ответ создан: $replyDocId (parentReplyId='$parentReplyId')")
+            Log.d(TAG, "✅ Ответ создан: $replyDocId (parentReplyId='$parentReplyId', isRead=$replyIsRead)")
 
-            // ✅ УВЕДОМЛЕНИЕ АВТОРУ ОТВЕТА (при ответе на ответ — parentReplyId не пусто)
             if (parentReplyId.isNotEmpty()) {
                 try {
                     val parentDoc = AppwriteManager.databases.getDocument(DB_ID, REPLIES_COL_ID, parentReplyId)

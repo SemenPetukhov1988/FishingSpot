@@ -111,6 +111,15 @@ class MessagesFragment : Fragment() {
 
         binding.swipeRefresh.setOnRefreshListener {
             scrollToTopOnNextUpdate = true
+            binding.btnNewMessages.isVisible = false
+            messagesViewModel.refresh()
+        }
+
+        // ✅ Тап по плашке → скрыть плашку, скролл наверх, рефреш
+        binding.btnNewMessages.setOnClickListener {
+            binding.btnNewMessages.isVisible = false
+            scrollToTopOnNextUpdate = true
+            binding.rvMessages.scrollToPosition(0)
             messagesViewModel.refresh()
         }
     }
@@ -159,6 +168,7 @@ class MessagesFragment : Fragment() {
                     1 -> messagesViewModel.switchTab(TabType.OUTGOING)
                 }
                 scrollToTopOnNextUpdate = true
+                binding.btnNewMessages.isVisible = false
                 binding.rvMessages.scrollToPosition(0)
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
@@ -378,6 +388,11 @@ class MessagesFragment : Fragment() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
                 checkVisibleAnchorsForRead()
+
+                // ✅ Уехал от верха → показать плашку. Вернулся наверх → скрыть.
+                val lm = recyclerView.layoutManager as? LinearLayoutManager
+                val firstVisible = lm?.findFirstVisibleItemPosition() ?: 0
+                binding.btnNewMessages.isVisible = firstVisible > 0
             }
         })
     }

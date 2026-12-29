@@ -71,6 +71,27 @@
                     android:textColor="#9E9E9E"/>
             </LinearLayout>
 
+            <!-- ✅ ПЛАШКА «Посмотреть, есть ли что-то новое» — сверху, под табами -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnNewMessages"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="8dp"
+                android:text="Посмотреть, есть ли что-то новое"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:visibility="gone"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                app:backgroundTint="#0077FF"
+                app:cornerRadius="20dp"
+                app:elevation="6dp" />
+
         </FrameLayout>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
