@@ -66,6 +66,9 @@ class MessagesAdapter(
         const val VIEW_TYPE_GOING_FISHING_ANCHOR = 5
         const val VIEW_TYPE_COMMENT_NOTIFICATION = 6
         const val VIEW_TYPE_JOINT_TRIP_ANCHOR = 7
+
+        private const val COLOR_ACCENT = "#0288D1"
+        private const val COLOR_TEXT = "#222222"
     }
 
     private val answeredFishingAnchors: MutableSet<String> = mutableSetOf()
@@ -437,7 +440,6 @@ class MessagesAdapter(
                     }
 
                     if (!hasThread) {
-                        // ✅ «Своё сообщение» (начало треда) вместо «На карте» — карта теперь по ivInfo
                         binding.btnShowOnMap.visibility = View.VISIBLE
                         binding.btnShowOnMap.text = "Своё сообщение"
                         binding.btnShowOnMap.setOnClickListener {
@@ -553,13 +555,9 @@ class MessagesAdapter(
                 }
             }
 
-            // ✅ tvReplyAction «Написать» больше не показывается: для ON_FISHING её роль выполняет «Своё сообщение»,
-            // для остальных типов тред начинается через кнопки отклика.
-
             binding.containerReplies.visibility = if (item.replies.isEmpty()) View.GONE else View.VISIBLE
             populateReplies(binding.containerReplies, item.replies)
 
-            // ✅ Тап по карточке НЕ читает — читает только кнопка первичного отклика
             binding.root.setOnClickListener {
                 onSenderClick?.invoke(item)
             }
@@ -712,12 +710,21 @@ class MessagesAdapter(
                     }
 
                     val recTextView = findViewById<TextView>(R.id.tvRecText)
-                    val fullText = "${reply.senderName}: ${reply.replyText}"
-                    val spannable = SpannableString(fullText)
-                    spannable.setSpan(ForegroundColorSpan(Color.parseColor("#0288D1")), 0, reply.senderName.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    recTextView.text = spannable
+                    recTextView.text = buildSpotRecSpannable(reply)
+
                     findViewById<TextView>(R.id.btnShowRecMap).setOnClickListener {
                         onShowRecommendationMapClick?.invoke(reply.recSpotLat, reply.recSpotLon, reply.senderName)
+                    }
+
+                    val btnReply = findViewById<TextView>(R.id.btnReply)
+                    if (reply.parentReplyId.isEmpty()) {
+                        btnReply.visibility = View.VISIBLE
+                        btnReply.setOnClickListener {
+                            onReplyToReplyClick?.invoke(reply.anchorId, reply.anchorOwnerId, reply.id, reply.senderName)
+                        }
+                    } else {
+                        btnReply.visibility = View.GONE
+                        btnReply.setOnClickListener(null)
                     }
 
                     val currentUserId = UserSessionManager.getCurrentUserId(parent.context).orEmpty()
@@ -739,18 +746,7 @@ class MessagesAdapter(
                         }
                     }
 
-                    tvText.text = when (reply.type) {
-                        ReplyType.JOIN -> if (reply.contact.isNotBlank())
-                            "${reply.senderName} с тобой 💪 (контакт: ${reply.contact})"
-                        else "${reply.senderName} с тобой 💪"
-                        ReplyType.TAKE -> if (reply.contact.isNotBlank())
-                            "${reply.senderName} готов взять 🚗 (контакт: ${reply.contact})"
-                        else "${reply.senderName} готов взять 🚗"
-                        ReplyType.WISH -> "${reply.senderName} не сможет приехать 😔"
-                        ReplyType.ADVICE -> "${reply.senderName}: \"${reply.replyText}\""
-                        ReplyType.QUESTION -> "❓ ${reply.senderName}: \"${reply.replyText}\""
-                        else -> "${reply.senderName}: ${reply.replyText}"
-                    }
+                    tvText.text = buildReplySpannable(reply)
                     tvTime.text = getTimeAgo(reply.createdAt)
 
                     val btnReply = findViewById<TextView>(R.id.btnReply)
@@ -769,6 +765,53 @@ class MessagesAdapter(
                     unreadDot?.visibility = if (reply.isRead || reply.senderId == currentUserId) View.GONE else View.VISIBLE
                 }
         }
+    }
+
+    /** ✅ Имя — bold синий, текст — обычный тёмный */
+    private fun buildReplySpannable(reply: AnchorReply): Spanned {
+        val name = reply.senderName
+        val rest = when (reply.type) {
+            ReplyType.JOIN -> if (reply.contact.isNotBlank())
+                " с тобой 💪 (контакт: ${reply.contact})"
+            else " с тобой 💪"
+            ReplyType.TAKE -> if (reply.contact.isNotBlank())
+                " готов взять 🚗 (контакт: ${reply.contact})"
+            else " готов взять 🚗"
+            ReplyType.WISH -> " не сможет приехать 😔"
+            ReplyType.ADVICE -> ": \"${reply.replyText}\""
+            ReplyType.QUESTION -> ": \"${reply.replyText}\""
+            else -> ": ${reply.replyText}"
+        }
+        val prefix = if (reply.type == ReplyType.QUESTION) "❓ " else ""
+        val full = prefix + name + rest
+        val spannable = SpannableString(full)
+        val nameStart = prefix.length
+        val nameEnd = nameStart + name.length
+        spannable.setSpan(
+            ForegroundColorSpan(Color.parseColor(COLOR_ACCENT)),
+            nameStart, nameEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        spannable.setSpan(
+            StyleSpan(Typeface.BOLD),
+            nameStart, nameEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return spannable
+    }
+
+    /** ✅ SPOT_REC: имя — bold синий, текст рекомендации — обычный тёмный */
+    private fun buildSpotRecSpannable(reply: AnchorReply): Spanned {
+        val name = reply.senderName
+        val full = "$name: ${reply.replyText}"
+        val spannable = SpannableString(full)
+        spannable.setSpan(
+            ForegroundColorSpan(Color.parseColor(COLOR_ACCENT)),
+            0, name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        spannable.setSpan(
+            StyleSpan(Typeface.BOLD),
+            0, name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return spannable
     }
 
     private fun View.applyReplyIndent(parentReplyId: String, parent: ViewGroup) {

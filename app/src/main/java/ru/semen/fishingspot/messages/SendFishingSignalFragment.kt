@@ -14,6 +14,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -84,6 +86,17 @@ class SendFishingSignalFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // ✅ NEW: одинаковая работа на устройствах с прозрачной и непрозрачной
+        //    системной панелью. Корень получает отступ снизу = высоте панели,
+        //    кнопка всегда остаётся над ней, карта заканчивается выше кнопки.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(0, 0, 0, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
 
         arguments?.let { args ->
             Log.d(TAG, "📦 Arguments:")

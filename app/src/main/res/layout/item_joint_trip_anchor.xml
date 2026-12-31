@@ -22,13 +22,21 @@
             android:orientation="horizontal"
             android:gravity="top">
 
-            <ImageView
-                android:id="@+id/ivAnchorIcon"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:src="@drawable/trirfinal"
-                app:tint="#E53935"
-                android:layout_marginEnd="12dp" />
+            <!-- ✅ Иконка в круге -->
+            <FrameLayout
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_anchor_icon">
+
+                <ImageView
+                    android:id="@+id/ivAnchorIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/trirfinal"
+                    app:tint="#E53935" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -40,7 +48,7 @@
                     android:id="@+id/tvAnchorType"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="16sp"
+                    android:textSize="17sp"
                     android:textStyle="bold"
                     android:textColor="#000000"
                     android:visibility="gone" />
@@ -55,14 +63,18 @@
                     android:textColor="#2688EB"
                     android:visibility="gone" />
 
+                <!-- ✅ ТЕКСТ СООБЩЕНИЯ — цитата -->
                 <TextView
                     android:id="@+id/tvAnchorMessage"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="0dp"
-                    android:textSize="14sp"
+                    android:layout_marginTop="6dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
+                    android:background="@drawable/bg_quote"
+                    android:textSize="15sp"
                     android:textColor="#0077FF"
                     android:lineSpacingExtra="2dp"
                     android:visibility="gone" />
@@ -84,7 +96,6 @@
                 android:layout_marginStart="8dp"
                 android:src="@drawable/ic_info_circle"
                 android:contentDescription="Открыть карту" />
-
         </LinearLayout>
 
         <!-- ВРЕМЯ СОЗДАНИЯ -->
@@ -92,10 +103,10 @@
             android:id="@+id/tvAnchorTime"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textSize="14sp"
+            android:layout_marginTop="2dp"
+            android:textSize="12sp"
             android:textStyle="bold"
-            android:textColor="#818C99"
+            android:textColor="#9AA0A6"
             android:gravity="end" />
 
         <!-- ОТВЕТЫ -->
@@ -112,7 +123,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#E1E3E6"
+        android:background="#EEF1F4"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp" />
 

@@ -10,6 +10,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -18,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -75,11 +79,13 @@ class MessagesFragment : Fragment() {
     private var tabIncomingBadge: TextView? = null
     private var tabOutgoingBadge: TextView? = null
 
+    // ✅ Флаг «надо скроллить наверх при следующем обновлении списка».
+    //    Сбрасывается только последней попыткой из scheduleScrollToTop —
+    //    поэтому обе эмиссии (кеш + свежие данные) приходят без анимаций.
     private var scrollToTopOnNextUpdate = true
 
-    private var savedScrollPosition: Int = 0
-    private var savedScrollOffset: Int = 0
-    private var shouldRestoreScroll: Boolean = false
+    // ✅ Очередь отложенных скроллов (страховка)
+    private val scrollToTopRunnables = mutableListOf<Runnable>()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -93,6 +99,22 @@ class MessagesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // ✅ NEW: одинаковая работа на устройствах с прозрачной и непрозрачной
+        //    статус-панелью. Корень получает отступ сверху = высоте статус-бара
+        //    (и выреза, если есть), чтобы табы «Входящие / Ответы» не уезжали под него.
+        WindowCompat.getInsetsController(
+            requireActivity().window,
+            requireActivity().window.decorView
+        ).isAppearanceLightStatusBars = true
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(0, bars.top, 0, 0)
+            WindowInsetsCompat.CONSUMED
+        }
+
         networkMonitor = NetworkMonitor.getInstance(requireContext())
         scrollToTopOnNextUpdate = true
 
@@ -105,6 +127,9 @@ class MessagesFragment : Fragment() {
         observeMessages()
         observeUnreadCounts()
 
+        // ✅ RecyclerView не сохраняет/не восстанавливает позицию скролла
+        binding.rvMessages.isSaveEnabled = false
+
         binding.fabAddMessage.setOnClickListener {
             SignalTypeBottomSheet().show(childFragmentManager, "signal_type_sheet")
         }
@@ -113,32 +138,62 @@ class MessagesFragment : Fragment() {
             scrollToTopOnNextUpdate = true
             binding.btnNewMessages.isVisible = false
             messagesViewModel.refresh()
+            scheduleScrollToTop()
         }
 
-        // ✅ Тап по плашке → скрыть плашку, скролл наверх, рефреш
         binding.btnNewMessages.setOnClickListener {
             binding.btnNewMessages.isVisible = false
             scrollToTopOnNextUpdate = true
             binding.rvMessages.scrollToPosition(0)
             messagesViewModel.refresh()
-        }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        val lm = _binding?.rvMessages?.layoutManager as? LinearLayoutManager
-        if (lm != null) {
-            savedScrollPosition = lm.findFirstVisibleItemPosition()
-            val view = lm.findViewByPosition(savedScrollPosition)
-            savedScrollOffset = view?.top ?: 0
+            scheduleScrollToTop()
         }
     }
 
     override fun onResume() {
         super.onResume()
-        shouldRestoreScroll = true
-        scrollToTopOnNextUpdate = false
-        messagesViewModel.loadFeed()
+        // ✅ При заходе во фрагмент — всегда наверх (к новым сообщениям).
+        scrollToTopOnNextUpdate = true
+        messagesViewModel.loadFeed(silent = true)
+
+        // ✅ Сброс сохранённого состояния RecyclerView (страховка от восстановления позиции)
+        (binding.rvMessages.layoutManager as? LinearLayoutManager)?.onRestoreInstanceState(null)
+
+        // ✅ Прямой скролл + несколько попыток с задержками
+        scheduleScrollToTop()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        cancelScrollToTop()
+    }
+
+    /**
+     * ✅ Планирует несколько попыток скролла наверх с задержками.
+     *   Последняя попытка сбрасывает флаг — до этого флаг держит
+     *   отключённым аниматор и скрывает плашку.
+     */
+    private fun scheduleScrollToTop() {
+        cancelScrollToTop()
+        val delays = longArrayOf(0, 50, 200, 500, 1000)
+        for ((index, delay) in delays.withIndex()) {
+            val isLast = index == delays.lastIndex
+            val r = Runnable {
+                if (_binding != null && scrollToTopOnNextUpdate) {
+                    binding.rvMessages.scrollToPosition(0)
+                    if (isLast) {
+                        scrollToTopOnNextUpdate = false
+                    }
+                }
+            }
+            scrollToTopRunnables.add(r)
+            handler.postDelayed(r, delay)
+        }
+    }
+
+    private fun cancelScrollToTop() {
+        scrollToTopRunnables.forEach { handler.removeCallbacks(it) }
+        scrollToTopRunnables.clear()
     }
 
     private fun setupTabs() {
@@ -170,6 +225,7 @@ class MessagesFragment : Fragment() {
                 scrollToTopOnNextUpdate = true
                 binding.btnNewMessages.isVisible = false
                 binding.rvMessages.scrollToPosition(0)
+                scheduleScrollToTop()
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
             override fun onTabReselected(tab: TabLayout.Tab?) {}
@@ -293,7 +349,10 @@ class MessagesFragment : Fragment() {
             }
         )
 
-        binding.rvMessages.layoutManager = LinearLayoutManager(requireContext())
+        val lm = LinearLayoutManager(requireContext())
+        // ✅ Сброс pending saved state — иначе RecyclerView восстановит старую позицию при первом layout
+        lm.onRestoreInstanceState(null)
+        binding.rvMessages.layoutManager = lm
         binding.rvMessages.adapter = adapter
     }
 
@@ -389,10 +448,11 @@ class MessagesFragment : Fragment() {
                 super.onScrolled(recyclerView, dx, dy)
                 checkVisibleAnchorsForRead()
 
-                // ✅ Уехал от верха → показать плашку. Вернулся наверх → скрыть.
                 val lm = recyclerView.layoutManager as? LinearLayoutManager
                 val firstVisible = lm?.findFirstVisibleItemPosition() ?: 0
-                binding.btnNewMessages.isVisible = firstVisible > 0
+                // ✅ Пока мы в режиме «сброса наверх» — плашку не показываем,
+                //    даже если onScrolled сработал на промежуточном лейауте
+                binding.btnNewMessages.isVisible = firstVisible > 0 && !scrollToTopOnNextUpdate
             }
         })
     }
@@ -482,21 +542,33 @@ class MessagesFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 messagesViewModel.getFilteredFeed().collectLatest { feedItems ->
+                    if (_binding == null) return@collectLatest
+
+                    // ✅ Аниматор держим выключенным, пока флаг активен —
+                    //    обе эмиссии (кеш + свежие данные) проходят без перестановок
+                    val disableAnimator = scrollToTopOnNextUpdate && feedItems.isNotEmpty()
+                    if (disableAnimator) {
+                        binding.rvMessages.itemAnimator = null
+                    }
+
+                    // ✅ Pending-скролл ставим ДО submitList: LinearLayoutManager применит
+                    //    его при следующем лейауте, то есть сразу с новыми данными —
+                    //    без прыжка «вдогонку»
+                    if (scrollToTopOnNextUpdate) {
+                        (binding.rvMessages.layoutManager as? LinearLayoutManager)
+                            ?.scrollToPosition(0)
+                    }
+
                     adapter.submitList(feedItems) {
                         if (_binding == null) return@submitList
 
-                        if (shouldRestoreScroll) {
-                            val lm = binding.rvMessages.layoutManager as? LinearLayoutManager
-                            if (lm != null && savedScrollPosition >= 0) {
-                                lm.scrollToPositionWithOffset(savedScrollPosition, savedScrollOffset)
-                            }
-                            shouldRestoreScroll = false
-                        } else if (scrollToTopOnNextUpdate) {
-                            binding.rvMessages.scrollToPosition(0)
-                            scrollToTopOnNextUpdate = false
+                        // ✅ Флаг здесь НЕ сбрасываем — его сбросит последняя
+                        //    попытка из scheduleScrollToTop (через 1000 мс),
+                        //    чтобы вторая эмиссия тоже прошла без анимаций
+                        if (disableAnimator && binding.rvMessages.itemAnimator == null) {
+                            binding.rvMessages.itemAnimator = DefaultItemAnimator()
                         }
                     }
-                    if (_binding == null) return@collectLatest
 
                     binding.layoutEmptyState.visibility = if (feedItems.isEmpty()) View.VISIBLE else View.GONE
                     binding.rvMessages.visibility = if (feedItems.isEmpty()) View.GONE else View.VISIBLE
@@ -538,6 +610,7 @@ class MessagesFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         handler.removeCallbacks(markReadRunnable)
+        cancelScrollToTop()
         _binding = null
     }
 }

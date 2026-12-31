@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:gravity="center_vertical"
+    android:gravity="top"
     android:paddingBottom="6dp">
 
-    <!-- АВАТАРКА (отступ задаётся всему блоку в адаптере) -->
+    <!-- АВАТАРКА -->
     <ImageView
         android:id="@+id/ivRecAvatar"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
         android:layout_marginEnd="8dp"
         android:src="@drawable/fisherbl"
         android:scaleType="centerCrop" />
@@ -27,32 +28,71 @@
             android:id="@+id/tvRecText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#0288D1"
-            android:textSize="13sp"
-            android:lineSpacingExtra="1dp"/>
+            android:textColor="#222222"
+            android:textSize="14sp"
+            android:lineSpacingExtra="2dp"/>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginTop="2dp">
+            android:layout_marginTop="6dp">
 
-            <TextView
+            <!-- ✅ Spacer слева — обе кнопки прижаты к правому краю -->
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- ✅ Маленькая синяя кнопка «На карте» -->
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnShowRecMap"
+                style="@style/Widget.MaterialComponents.Button"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
-                android:text="Показать на карте"
+                android:layout_height="28dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
+                android:text="На карте"
                 android:textAllCaps="false"
                 android:textSize="11sp"
-                android:textColor="#0288D1"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true" />
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:backgroundTint="#0288D1"
+                app:cornerRadius="8dp" />
+
+            <Space
+                android:layout_width="6dp"
+                android:layout_height="1dp" />
+
+            <!-- ✅ Маленькая синяя кнопка «Ответить» -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReply"
+                style="@style/Widget.MaterialComponents.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
+                android:text="Ответить"
+                android:textAllCaps="false"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:backgroundTint="#0288D1"
+                app:cornerRadius="8dp" />
+
         </LinearLayout>
 
     </LinearLayout>

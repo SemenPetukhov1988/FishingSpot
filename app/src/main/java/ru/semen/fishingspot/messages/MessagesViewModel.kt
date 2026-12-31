@@ -18,7 +18,9 @@ sealed class MessagesUiState {
     object Loading : MessagesUiState()
     data class Success(
         val feedItems: List<FeedItem>,
-        val isRefreshing: Boolean = false
+        val isRefreshing: Boolean = false,
+        // ✅ version — чтобы stateIn эмитил при каждом loadFeed, даже если данные равны
+        val version: Long = 0L
     ) : MessagesUiState()
     data class Error(val message: String) : MessagesUiState()
 }
@@ -55,7 +57,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
     fun canSendCommunity(type: AnchorType): Boolean = communityLimit.canSend(type.value)
 
-    fun loadFeed() {
+    fun loadFeed(silent: Boolean = false) {
         if (isLoading) return
         viewModelScope.launch {
             val userId = UserSessionManager.getCurrentUserId(getApplication())
@@ -67,7 +69,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             isLoading = true
             val current = _uiState.value
             if (current is MessagesUiState.Success) {
-                _uiState.value = current.copy(isRefreshing = true)
+                if (!silent) _uiState.value = current.copy(isRefreshing = true)
             } else {
                 _uiState.value = MessagesUiState.Loading
             }
@@ -76,7 +78,12 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 .onSuccess { items ->
                     val serverIds = items.mapNotNull { getItemId(it) }.toSet()
                     _hiddenIds.value = _hiddenIds.value intersect serverIds
-                    _uiState.value = MessagesUiState.Success(items, isRefreshing = false)
+                    // ✅ version = System.currentTimeMillis() → эмиссия гарантирована
+                    _uiState.value = MessagesUiState.Success(
+                        feedItems = items,
+                        isRefreshing = false,
+                        version = System.currentTimeMillis()
+                    )
                     recalcUnreadCounts()
                 }
                 .onFailure { error ->
@@ -253,7 +260,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                     if (receiverId == "community") {
                         communityLimit.increment(type.value)
                     }
-                    loadFeed()
+                    loadFeed(silent = true)
                     _messages.emit("Якорь создан! 🎣")
                 }
                 .onFailure { error ->
@@ -293,7 +300,10 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                 contact,
                 parentReplyId
             )
-                .onSuccess { loadFeed(); _messages.emit("Ответ отправлен! 🎣") }
+                .onSuccess {
+                    loadFeed(silent = true)
+                    _messages.emit("Ответ отправлен! 🎣")
+                }
                 .onFailure { error ->
                     if (error.message == MessagesRepository.ERROR_ALREADY_REPLIED) {
                         _messages.emit("Вы уже ответили на это приглашение")
@@ -309,7 +319,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             _hiddenIds.value = _hiddenIds.value + messageId
             recalcUnreadCounts()
             friendsRepository.acceptFriendRequest(senderId, messageId)
-                .onSuccess { loadFeed() }
+                .onSuccess { loadFeed(silent = true) }
                 .onFailure {
                     _hiddenIds.value = _hiddenIds.value - messageId
                     recalcUnreadCounts()
@@ -331,7 +341,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun refresh() { loadFeed() }
+    fun refresh() { loadFeed(silent = false) }
 
     private fun getItemId(item: FeedItem): String? = when (item) {
         is SimpleMessageItem -> item.message.id

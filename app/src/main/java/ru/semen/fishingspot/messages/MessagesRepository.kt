@@ -57,9 +57,8 @@ class MessagesRepository(private val context: Context) {
     }
 
     /**
-     * ✅ Свежесть элемента для сортировки ленты:
-     *   max(createdAt якоря/сообщения, max(createdAt ЧУЖИХ ответов)).
-     * Свои ответы (senderId == currentUserId) НЕ учитываются.
+     * ✅ Свежесть элемента: max(createdAt якоря/сообщения, max(createdAt ЧУЖИХ ответов)).
+     * Свои ответы (senderId == currentUserId) не учитываются.
      * Покрыты все 6 типов FeedItem.
      */
     private fun activityTimestamp(item: FeedItem, currentUserId: String): Long {
@@ -72,14 +71,10 @@ class MessagesRepository(private val context: Context) {
             is AnchorReplyNotificationItem -> item.notification.createdAt
         }
         val latestForeignReply = when (item) {
-            is AnchorGroupItem ->
-                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
-            is GoingFishingAnchorItem ->
-                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
-            is JointTripAnchorItem ->
-                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
-            is AnchorNotificationItem ->
-                item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            is AnchorGroupItem -> item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            is GoingFishingAnchorItem -> item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            is JointTripAnchorItem -> item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
+            is AnchorNotificationItem -> item.replies.filter { it.senderId != currentUserId }.maxOfOrNull { it.createdAt }
             else -> null
         }
         return maxOf(base, latestForeignReply ?: 0L)
@@ -569,7 +564,12 @@ class MessagesRepository(private val context: Context) {
             }
 
             val replyDocId = io.appwrite.ID.unique()
-            val replyIsRead = (userId == anchorOwnerId)
+
+            // ✅ ВСЕГДА isRead = false при создании.
+            //   Индикация «непрочитано» — на стороне получателя. Свои ответы не считаются
+            //   не из-за isRead, а из-за фильтра senderId != currentUserId в updateUnreadCounts.
+            //   (Раньше было (userId == anchorOwnerId) → ломало индикацию чужих ответов под входящими якорями.)
+            val replyIsRead = false
 
             AppwriteManager.databases.createDocument(
                 DB_ID, REPLIES_COL_ID, replyDocId,

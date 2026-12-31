@@ -14,14 +14,14 @@
         android:orientation="vertical"
         android:background="#FFFFFF">
 
-        <!-- Поле поиска друзей: серая пилюля на белом фоне -->
+        <!-- ✅ Поле поиска: отступ сверху увеличен, чтобы не наезжать на статус-бар -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilSearchFriends"
             style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="44dp"
             android:hint="Поиск"
             app:startIconDrawable="@drawable/search_24dp_000000_fill0_wght400_grad0_opsz24"
             app:startIconTint="#818C99"
@@ -44,6 +44,17 @@
                 android:textColor="#222222"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- ✅ Подсказка: клик по имени друга открывает его точки -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="4dp"
+            android:text="Нажмите на имя друга — увидите его точки на карте"
+            android:textSize="13sp"
+            android:textColor="#818C99" />
 
         <!-- Список друзей (занимает всё оставшееся место) -->
         <FrameLayout
